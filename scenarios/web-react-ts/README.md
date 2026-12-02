@@ -14,6 +14,8 @@ that includes `typescript`.
 - Base suite: `bin/rails test` → `npm test` (Vitest smoke under `src/**/*.test.tsx`).
 - Task verifiers: `verification_test.rb` shells out to Vitest on
   `src/product/*.product.test.tsx` (excluded from the smoke suite).
+- L4 `slice-note-board` spans `src/hooks/useNotes.ts` plus
+  `NoteBoard.tsx` / `NoteList.tsx` (multi-file vertical slice).
 - Source-only greps are not enough; RTL asserts rendered behavior.
 
 The `bin/rails` shim exists so the existing MinitestFile grader works **without**

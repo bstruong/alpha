@@ -1,0 +1,20 @@
+kind: graded
+expected_seed: 0
+name: slice-note-board
+skill: react_vertical_slice
+rung: L4
+scaffold: pm_ticket
+wall_seconds: 480
+restore:
+- src/product
+- src/test
+- src/App.test.jsx
+- bin
+- vitest.config.js
+- vitest.product.config.js
+- package.json
+- package-lock.json
+stable_except:
+- src/hooks/useNotes.js
+- src/components/NoteBoard.jsx
+- src/components/NoteList.jsx

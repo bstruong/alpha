@@ -1,0 +1,98 @@
+--- a/src/hooks/useNotes.js
++++ b/src/hooks/useNotes.js
+@@ -1,4 +1,4 @@
+-import { useMemo, useState } from 'react'
++import { useState } from 'react'
+ 
+ const SEED_NOTES = [
+   { id: '1', title: 'Ship alpha', tag: 'work' },
+@@ -13,23 +13,20 @@
+   function addNote({ title, tag }) {
+     const trimmedTitle = title.trim()
+     if (!trimmedTitle) return false
+-    const trimmedTag = (tag ?? '').trim()
++    // BUGGY: drop tag on create
+     setNotes((prev) => [
+       ...prev,
+       {
+         id: `n-${prev.length + 1}`,
+         title: trimmedTitle,
+-        tag: trimmedTag,
++        tag: '',
+       },
+     ])
+     return true
+   }
+ 
+-  const visibleNotes = useMemo(() => {
+-    const needle = tagQuery.trim().toLowerCase()
+-    if (!needle) return notes
+-    return notes.filter((note) => note.tag.toLowerCase() === needle)
+-  }, [notes, tagQuery])
++  // BUGGY: ignore tagQuery; always return every note
++  const visibleNotes = notes
+ 
+   return {
+     notes: visibleNotes,
+--- a/src/components/NoteBoard.jsx
++++ b/src/components/NoteBoard.jsx
+@@ -5,13 +5,13 @@
+ export function NoteBoard() {
+   const { notes, tagQuery, setTagQuery, addNote } = useNotes()
+   const [title, setTitle] = useState('')
+-  const [tag, setTag] = useState('')
++  // BUGGY: no tag field wired into addNote
++  const [tag] = useState('')
+ 
+   function handleSubmit(event) {
+     event.preventDefault()
+     if (addNote({ title, tag })) {
+       setTitle('')
+-      setTag('')
+     }
+   }
+ 
+@@ -23,7 +23,8 @@
+           id="note-board-tag-filter"
+           type="search"
+           value={tagQuery}
+-          onChange={(event) => setTagQuery(event.target.value)}
++          // BUGGY: filter input does not update tagQuery
++          onChange={() => {}}
+           data-testid="note-board-tag-filter"
+         />
+       </label>
+@@ -40,17 +41,6 @@
+             data-testid="note-board-title"
+           />
+         </label>
+-        <label htmlFor="note-board-tag">
+-          Tag
+-          <input
+-            id="note-board-tag"
+-            type="text"
+-            name="tag"
+-            value={tag}
+-            onChange={(event) => setTag(event.target.value)}
+-            data-testid="note-board-tag"
+-          />
+-        </label>
+         <button type="submit" data-testid="note-board-submit">
+           Add note
+         </button>
+--- a/src/components/NoteList.jsx
++++ b/src/components/NoteList.jsx
+@@ -3,12 +3,8 @@
+     <ul className="item-list" data-testid="note-board-list">
+       {notes.map((note) => (
+         <li key={note.id} data-title={note.title} data-tag={note.tag}>
++          {/* BUGGY: title only; tag badge missing */}
+           <span data-testid="note-board-item-title">{note.title}</span>
+-          {note.tag ? (
+-            <span className="tag" data-testid="note-board-item-tag">
+-              {note.tag}
+-            </span>
+-          ) : null}
+         </li>
+       ))}
+     </ul>

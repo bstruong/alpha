@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CatalogList } from './components/CatalogList.tsx'
 import { HelloGreeting } from './components/HelloGreeting.tsx'
 import { HelpPanel } from './components/HelpPanel.tsx'
+import { NoteBoard } from './components/NoteBoard.tsx'
 import { NoteForm } from './components/NoteForm.tsx'
 import { SearchBox } from './components/SearchBox.tsx'
 import './App.css'
@@ -39,6 +40,11 @@ export default function App() {
       <section className="panel" aria-labelledby="form-heading">
         <h2 id="form-heading">New note</h2>
         <NoteForm />
+      </section>
+
+      <section className="panel" aria-labelledby="board-heading">
+        <h2 id="board-heading">Note board</h2>
+        <NoteBoard />
       </section>
 
       <section className="panel" aria-labelledby="help-heading">
