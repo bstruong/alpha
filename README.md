@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/bstruong/alpha/actions/workflows/ci.yml/badge.svg)](https://github.com/bstruong/alpha/actions/workflows/ci.yml)
 
-Headless evaluation and benchmarking harness for **self-hosted open-weight LLMs**, with a focus on **Ruby and Rails coding tasks**.
+Headless evaluation harness for self-hosted open-weight LLMs on real coding tasks in Ruby/Rails, Hotwire, and React (JavaScript and TypeScript), plus structured-output tasks like triage, OCR extraction, and PII scrubbing.
 
-Alpha runs deterministic scenarios against a local OpenAI-compatible inference endpoint (llama-server, vLLM, Ollama, and similar), grades results without LLM judges, and emits report / qualification artifacts you can keep in-repo. It is aimed at models you run yourself—not frontier API benchmarking.
+Alpha runs deterministic scenarios against a local OpenAI-compatible inference endpoint (llama-server, vLLM, Ollama, and similar) and grades results without LLM judges. Results and qualifications are written locally and gitignored; sanitized campaign artifacts live in [alpha-lab](https://github.com/bstruong/alpha-lab). It is aimed at models you run yourself, not frontier API benchmarking.
 
 ## Stack
 
@@ -17,15 +17,40 @@ Alpha runs deterministic scenarios against a local OpenAI-compatible inference e
 ## Layout
 
 ```
-lib/alpha/            # Harness domain — Scenario, Task, Sandbox, Grader, Executor, Runner, Report
-bin/alpha             # CLI — oracle, run, qualify, doctor, version
-scenarios/            # Evaluation scenarios (scoped-coding, email-triage, etc.)
+lib/alpha/            # Harness domain: Scenario, Task, Sandbox, Grader, Executor, Runner, Report
+bin/alpha             # CLI: oracle, run, qualify, doctor, version
+scenarios/            # Suites (ruby-coding, react-coding, react-coding-ts, email-triage, …)
 engine/               # llama-server presets and lifecycle helpers
 harness/pi/           # Pi coding-agent wiring
 prompts/              # Prompt presets
 qualifications/       # Local qualify output (gitignored JSON; publish campaigns in alpha-lab)
 results/              # Regenerable run output (gitignored)
 ```
+
+## Scenario suites
+
+| Suite | Stack | Levels | Tasks |
+|-------|-------|--------|------:|
+| `ruby-coding` | Ruby services on Rails 8 | L0-L3 | 4 |
+| `qwen36-daily` | Ruby on Rails | L0-L3 | 9 |
+| `scoped-coding` | Ruby on Rails (scoped/security) | L0-L1 | 4 |
+| `frontend-coding` | HTML/CSS/JS on Rails 8 | L0-L3 | 4 |
+| `hotwire-coding` | Rails Hotwire (Turbo/Stimulus) | L0-L4 | 5 |
+| `react-coding` | React 19 + JSX (Vite) | L1-L4 | 6 |
+| `react-coding-ts` | React 19 + TypeScript (Vite) | L1-L4 | 6 |
+| `email-triage` | Chat JSON / text triage | L0-L2 | 5 |
+| `ocr-extraction` | OCR to JSON extraction | L0-L1 | 2 |
+| `pii-scrubbing` | Text sanitization | L0-L1 | 2 |
+
+`web-rails`, `web-react`, and `web-react-ts` are shared base apps, not runnable suites.
+
+### React suites
+
+React suites use React 19 with Vite, Vitest, React Testing Library, and jsdom. `react-coding-ts` adds TypeScript. The same tasks run in JSX and TSX. Levels go from L1 component fixes to an L4 multi-file note board (`useNotes`, `NoteBoard`, `NoteList`). Grading runs a smoke Vitest pass, then product tests that assert rendered behavior, then a check that no files outside the allowed paths changed.
+
+## Grading
+
+Deterministic graders only: `MinitestFile`, `JsonSchema`, `PatternDeny`, and `AstDeny`. No LLM judges.
 
 ## Quick start
 
@@ -39,9 +64,11 @@ export OPENAI_BASE_URL="http://127.0.0.1:8080/v1"
 
 bin/alpha help
 bin/alpha doctor
-bin/alpha run --scenario qwen36-daily --model <name>  # run via Pi + local inference
-bin/alpha qualify --run <run_id>                      # emit qualification artifact
-bundle exec rake test                                 # or: bin/ci
+bin/alpha run --scenario qwen36-daily --model <name>     # Rails daily gate
+bin/alpha run --scenario react-coding --model <name>     # React (JSX)
+bin/alpha run --scenario react-coding-ts --model <name>  # React (TypeScript)
+bin/alpha qualify --run <run_id>                         # emit qualification artifact
+bundle exec rake test                                    # or: bin/ci
 ```
 
 ## Verify (no GPU)
@@ -51,6 +78,8 @@ Zero-model self-test of tasks and deterministic graders (no inference endpoint r
 ```bash
 bundle install
 bin/alpha oracle --scenario qwen36-daily
+bin/alpha oracle --scenario react-coding
+bin/alpha oracle --scenario react-coding-ts
 ```
 
 Expect every task in the scenario to pass under the oracle path. Use this before pointing `OPENAI_BASE_URL` at a live server.
@@ -72,8 +101,8 @@ Defaults assume a local llama-server on `127.0.0.1:8080`. Do not commit machine-
 
 ## Documentation
 
-- [`AGENTS.md`](AGENTS.md) — harness invariants for automated agents
-- [`CONVENTIONS.md`](CONVENTIONS.md) — disposable vs permanent output
+- [`AGENTS.md`](AGENTS.md): harness invariants for automated agents
+- [`CONVENTIONS.md`](CONVENTIONS.md): disposable vs permanent output
 
 ## Campaign evidence
 
@@ -86,8 +115,8 @@ bin/alpha qualify --run <run_id>
 
 ## Related repositories
 
-- [alpha-lab](https://github.com/bstruong/alpha-lab) — sanitized campaign artifacts and lab scenarios
-- [homelab-k3s](https://github.com/bstruong/homelab-k3s) — optional JARVIS wake/lease (`scripts/jarvis-*.sh`)
+- [alpha-lab](https://github.com/bstruong/alpha-lab): sanitized campaign artifacts and lab scenarios
+- [homelab-k3s](https://github.com/bstruong/homelab-k3s): optional JARVIS wake/lease (`scripts/jarvis-*.sh`)
 
 ## License
 
