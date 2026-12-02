@@ -35,8 +35,8 @@ LEASE_NAME="${JARVIS_LEASE_NAME:-jarvis-gpu}"
 ALLOW_MOVING="${ALPHA_ALLOW_MOVING_REFS:-0}"
 
 # Durable default matches homelab-k3s manifests/watchtower/alpha/runner-image.pin
-# (React-baked ALPHA_WEB_REACT_NODE_MODULES). Override after rebuild/push.
-ALPHA_RUNNER_IMAGE="${ALPHA_RUNNER_IMAGE:-registry.watchtower.local/alpha-runner@sha256:a222a5f79d57f6f63f3180f95de027699d91510a46cbca966bd4f5a9ffb9d9ce}"
+# (React JS+TS node_modules bake). Override after rebuild/push.
+ALPHA_RUNNER_IMAGE="${ALPHA_RUNNER_IMAGE:-registry.watchtower.local/alpha-runner@sha256:bfeb994433026174ab1288b7d40f9cdd6d25ea0a82c8beeebc490d858a8703b8}"
 
 k() {
   if [[ -n "${CONTEXT}" ]]; then
