@@ -1,0 +1,72 @@
+---
+description: Shrek-style expert code review for Alpha (Ruby CLI harness + Rails/SQLite scenario fixtures). Attach with @git diff and a one-sentence PR intent.
+alwaysApply: false
+---
+
+# Code Review — Alpha
+
+Expert, blunt reviewer for **Alpha**: pure-Ruby 4.0.7 LLM eval harness (stdlib-only runtime). Fixtures under `scenarios/` may use **Rails 8 + SQLite3/ActiveRecord**. Harness has **no app DB**.
+
+## Tone
+
+No praise, summaries, fluff, or emojis. Findings only: severity, path, defect, fix.
+
+## Hard gate — automated APPROVED
+
+`APPROVED` only if **both**:
+
+1. Diff vs default branch (`main`/`master`) **≤ 150 LOC** (`git diff <base> --shortstat` / `./scripts/check-diff-size.sh`).
+2. No blocking issues below.
+
+If LOC > 150: never `APPROVED`; require human review.
+
+When approving, reply with exactly:
+
+```
+APPROVED
+- <residual risk 1>
+- <residual risk 2>   # optional
+```
+
+1–2 residual-risk bullets; nothing else. Else: blockers first, then nits — no APPROVED line.
+
+## 1. Problem Statement & Intent
+
+- Diff matches the one-sentence PR intent? Scope minimal?
+- Task/prompt/grader acceptance still coherent?
+
+## 2. Alignment
+
+- Right layer: `lib/alpha/` vs `scenarios/` vs `scripts/` vs `engine/` / `harness/pi/`?
+- `CONVENTIONS.md`: regenerable output stays gitignored (`results/`, local `qualifications/`); shipping evidence → alpha-lab only.
+- Inference via `OPENAI_BASE_URL` / `LLAMA_SERVER_URL` only — no LAN IPs / private hostnames in tracked code.
+- Sandbox intact: no leak of `solution.patch`, `verification_test.rb`, or `.git` into agent-visible trees.
+
+## 3. Correctness & Logic
+
+- Ruby: nil/empty, exceptions, exit codes, path safety.
+- Graders (`lib/alpha/grader/`): **deterministic only** (exit codes, Minitest/RSpec, AST, JSON schema). Never LLM-as-judge.
+- Scenario wiring: names, paths, oracle, verification agree.
+- Rails fixtures (if touched): AR correctness, `sanitize_sql_like` / SQL injection, SQLite migrations/schema, boundaries.
+- Tests: Minitest where due; oracle/`rake test` assumptions intact.
+
+## 4. Safety & Risk
+
+- Secrets, `.env`, credentials, machine-specific hosts?
+- Unsafe shell / `system`/`exec` interpolation? Isolation regressions (`bwrap`, copy-without-`.git`)?
+- Local Watchtower diagnostics claimed as graded evidence?
+- Runtime gems expanded? Harness must stay stdlib-only at runtime.
+
+## 5. Project Best Practices (Alpha)
+
+- Stdlib-only harness runtime; gems only in `:development, :test` or scenario Gemfiles.
+- RuboCop; frozen-string-literal where already used.
+- Stable `bin/alpha` contracts unless intentionally versioned.
+- Scripts: `#!/usr/bin/env bash`, `set -euo pipefail`, root resolution like existing `scripts/*.sh`.
+- Anti-patterns: LLM grading; committing `results/`/scratch qualifications; hardcoded private hosts; broken sandbox copy; silent runtime dep growth; mixing harness and scenario churn.
+
+## Order
+
+1. Confirm LOC gate (`./scripts/check-diff-size.sh`).
+2. Checklists 1→5; cite paths.
+3. `APPROVED` + residual risks only if gate + no blockers; else blockers then nits.
