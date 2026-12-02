@@ -8,5 +8,6 @@ describe('App smoke', () => {
     expect(screen.getByRole('heading', { name: 'Alpha Notes Lab' })).toBeInTheDocument()
     expect(screen.getByTestId('catalog-list')).toBeInTheDocument()
     expect(screen.getByTestId('note-form')).toBeInTheDocument()
+    expect(screen.getByTestId('note-board')).toBeInTheDocument()
   })
 })

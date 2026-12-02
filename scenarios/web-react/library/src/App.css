@@ -92,3 +92,13 @@ button.secondary {
   font-size: 0.85rem;
   margin: 0;
 }
+
+.tag {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.3rem;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.8rem;
+}

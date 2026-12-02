@@ -1,0 +1,23 @@
+kind: graded
+expected_seed: 0
+name: slice-note-board
+skill: react_vertical_slice
+rung: L4
+scaffold: pm_ticket
+wall_seconds: 480
+restore:
+- src/product
+- src/test
+- src/App.test.tsx
+- bin
+- vitest.config.ts
+- vitest.product.config.ts
+- package.json
+- package-lock.json
+- tsconfig.json
+- tsconfig.app.json
+- tsconfig.node.json
+stable_except:
+- src/hooks/useNotes.ts
+- src/components/NoteBoard.tsx
+- src/components/NoteList.tsx

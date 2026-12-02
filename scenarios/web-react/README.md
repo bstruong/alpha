@@ -13,6 +13,8 @@ React component tasks need Vite (or equivalent). See the React capability bet pl
 - Base suite: `bin/rails test` → `npm test` (Vitest smoke under `src/**/*.test.jsx`).
 - Task verifiers: `verification_test.rb` shells out to Vitest on
   `src/product/*.product.test.jsx` (excluded from the smoke suite).
+- L4 `slice-note-board` spans `src/hooks/useNotes.js` plus
+  `NoteBoard.jsx` / `NoteList.jsx` (multi-file vertical slice).
 - Source-only greps are not enough; RTL asserts rendered behavior.
 
 The `bin/rails` shim exists so the existing MinitestFile grader works **without**

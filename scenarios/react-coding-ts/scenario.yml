@@ -10,9 +10,10 @@ tasks:
 - list-filter
 - toggle-panel
 - form-submit-state
+- slice-note-board
 budget:
-  wall_seconds: 360
-  max_tool_calls: 20
+  wall_seconds: 480
+  max_tool_calls: 24
 qualification:
   gate_pass_at_1: 1.0
   graded_pass_at_1: 0.8
@@ -24,4 +25,4 @@ profiles:
   measurement:
     bullet_cap: false
     include_invariant: false
-    max_rung: L3
+    max_rung: L4
