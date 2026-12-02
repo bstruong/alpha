@@ -12,9 +12,10 @@
 # Dev/diagnostic submits may set ALPHA_ALLOW_MOVING_REFS=1 (not promotable).
 #
 # Usage:
-#   ALPHA_RUNNER_IMAGE=registry.watchtower.local/alpha-runner@sha256:... \
 #   ALPHA_GIT_SHA=... ALPHA_LAB_GIT_SHA=... HOMELAB_GIT_SHA=... \
 #     ./scripts/alpha_watchtower_kick.sh
+#   ALPHA_RUNNER_IMAGE=registry.watchtower.local/alpha-runner@sha256:... \
+#     ./scripts/alpha_watchtower_kick.sh   # override after rebuild/push
 #   ALPHA_CAMPAIGN_FROM=ruby ./scripts/alpha_watchtower_kick.sh
 #   ALPHA_CAMPAIGN_FROM=react ./scripts/alpha_watchtower_kick.sh
 # Optional Job-pod apiserver override when ClusterIP is flaky (MagicDNS / LAN hostname):
@@ -31,6 +32,10 @@ CONTEXT="${KUBE_CONTEXT:-}"
 LEASE_NS="${JARVIS_K8S_NAMESPACE:-jarvis}"
 LEASE_NAME="${JARVIS_LEASE_NAME:-jarvis-gpu}"
 ALLOW_MOVING="${ALPHA_ALLOW_MOVING_REFS:-0}"
+
+# Durable default matches homelab-k3s manifests/watchtower/alpha/runner-image.pin
+# (React-baked ALPHA_WEB_REACT_NODE_MODULES). Override after rebuild/push.
+ALPHA_RUNNER_IMAGE="${ALPHA_RUNNER_IMAGE:-registry.watchtower.local/alpha-runner@sha256:a222a5f79d57f6f63f3180f95de027699d91510a46cbca966bd4f5a9ffb9d9ce}"
 
 k() {
   if [[ -n "${CONTEXT}" ]]; then
