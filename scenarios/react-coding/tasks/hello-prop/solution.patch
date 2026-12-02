@@ -1,0 +1,8 @@
+--- a/src/components/HelloGreeting.jsx
++++ b/src/components/HelloGreeting.jsx
+@@ -1,4 +1,3 @@
+ export function HelloGreeting({ name }) {
+-  // BUGGY: ignores name prop
+-  return <p data-testid="hello-greeting">Hello!</p>
++  return <p data-testid="hello-greeting">Hello, {name}!</p>
+ }

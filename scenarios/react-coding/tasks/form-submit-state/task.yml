@@ -1,0 +1,18 @@
+kind: graded
+expected_seed: 0
+name: form-submit-state
+skill: react_form
+rung: L3
+scaffold: pm_ticket
+wall_seconds: 300
+restore:
+- src/product
+- src/test
+- src/App.test.jsx
+- bin
+- vitest.config.js
+- vitest.product.config.js
+- package.json
+- package-lock.json
+stable_except:
+- src/components/NoteForm.jsx

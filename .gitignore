@@ -10,6 +10,9 @@ scenarios/web-rails/library/config/master.key
 scenarios/web-rails/library/storage/*.sqlite3
 scenarios/web-rails/library/tmp/
 scenarios/web-rails/library/log/*.log
+scenarios/web-react/library/node_modules/
+scenarios/web-react/library/dist/
+scenarios/web-react/library/tmp/
 bench_*.txt
 *.log
 __pycache__/
