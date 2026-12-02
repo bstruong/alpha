@@ -14,7 +14,7 @@ bin/alpha qualify --run <shipping_run> --measurement-run <measurement_run>
 Publish / manifest against the lab tree:
 
 ```bash
-export ALPHA_ROOT=/home/brian/Projects/alpha-lab
+export ALPHA_ROOT="${ALPHA_LAB_ROOT:?set ALPHA_LAB_ROOT to your alpha-lab checkout}"
 bin/alpha qualify --manifest
 bin/alpha qualify --list
 ```
