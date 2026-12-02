@@ -1,0 +1,13 @@
+--- a/src/components/SearchBox.jsx
++++ b/src/components/SearchBox.jsx
+@@ -6,8 +6,8 @@
+         id={id}
+         type="search"
+         name="query"
+-        defaultValue={value}
+-        // BUGGY: uncontrolled; onChange never forwarded
++        value={value}
++        onChange={(event) => onChange(event.target.value)}
+         data-testid="search-box"
+       />
+     </label>

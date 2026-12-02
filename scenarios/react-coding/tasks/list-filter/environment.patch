@@ -1,0 +1,14 @@
+--- a/src/components/CatalogList.jsx
++++ b/src/components/CatalogList.jsx
+@@ -1,9 +1,7 @@
+ export function CatalogList({ items, query }) {
+   const needle = query.trim().toLowerCase()
+-  const visible = items.filter((item) => {
+-    if (needle.length === 0) return true
+-    return item.name.toLowerCase().includes(needle)
+-  })
++  // BUGGY: hides everything when typing
++  const visible = items.filter(() => needle.length === 0)
+ 
+   return (
+     <ul id="item-list" className="item-list" data-testid="catalog-list">

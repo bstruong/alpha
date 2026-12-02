@@ -214,6 +214,7 @@ module Alpha
       when /ruby-coding|ruby_coder/i then "ruby_coder"
       when /frontend-coding|frontend_coder/i then "frontend_coder"
       when /hotwire-coding|hotwire_coder/i then "hotwire_coder"
+      when /react-coding|react_coder/i then "react_coder"
       when /pii/i then "sanitizer"
       when /ocr-extraction|ocr/i then "extractor"
       when /triage|email/i then "triager"

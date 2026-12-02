@@ -1,0 +1,18 @@
+kind: graded
+expected_seed: 0
+name: controlled-input
+skill: react_state
+rung: L1
+scaffold: named_file
+wall_seconds: 240
+restore:
+- src/product
+- src/test
+- src/App.test.jsx
+- bin
+- vitest.config.js
+- vitest.product.config.js
+- package.json
+- package-lock.json
+stable_except:
+- src/components/SearchBox.jsx

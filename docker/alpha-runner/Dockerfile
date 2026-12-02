@@ -53,5 +53,19 @@ RUN bundle config set --local path "${ALPHA_WEB_RAILS_BUNDLE}" \
     && test -d "${ALPHA_WEB_RAILS_BUNDLE}" \
     && rm -rf /opt/alpha-build /root/.bundle/cache /tmp/bundle*
 
+# Pre-bake Vite React (JS) library node_modules for react-coding graders.
+# scenarios/web-react/library/bin/rails copies this tree when sandbox node_modules
+# is missing. Changing package-lock.json requires rebuild + new digest pin.
+ENV ALPHA_WEB_REACT_NODE_MODULES=/usr/local/lib/alpha-web-react/node_modules
+WORKDIR /opt/alpha-build/web-react
+COPY scenarios/web-react/library/package.json \
+     scenarios/web-react/library/package-lock.json \
+     ./
+RUN npm ci \
+    && mkdir -p /usr/local/lib/alpha-web-react \
+    && cp -a node_modules "${ALPHA_WEB_REACT_NODE_MODULES}" \
+    && test -d "${ALPHA_WEB_REACT_NODE_MODULES}/vitest" \
+    && rm -rf /opt/alpha-build
+
 WORKDIR /workspace
 CMD ["/bin/bash"]

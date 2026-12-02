@@ -1,0 +1,18 @@
+kind: graded
+expected_seed: 0
+name: list-filter
+skill: react_list
+rung: L2
+scaffold: symptom
+wall_seconds: 300
+restore:
+- src/product
+- src/test
+- src/App.test.jsx
+- bin
+- vitest.config.js
+- vitest.product.config.js
+- package.json
+- package-lock.json
+stable_except:
+- src/components/CatalogList.jsx
