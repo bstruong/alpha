@@ -6,7 +6,7 @@
 #   ops   — chat + vault + crm + manifest (non-coding ops only)
 #
 # Lab-owned scenarios (ikigai-dot) always run with:
-#   ALPHA_ROOT="${ALPHA_LAB_ROOT:-$HOME/Projects/alpha-lab}"
+#   ALPHA_ROOT="${ALPHA_LAB_ROOT}"  # required; fail closed if unset
 #
 # Graded execution belongs on a Watchtower campaign Job. Laptops may submit or
 # monitor only; do not treat this script as a laptop graded runner.
@@ -18,7 +18,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ROOT="$(pwd)"
-LAB="${ALPHA_LAB_ROOT:-${HOME}/Projects/alpha-lab}"
+if [[ -z "${ALPHA_LAB_ROOT:-}" ]]; then
+  echo "fail: set ALPHA_LAB_ROOT to your alpha-lab checkout" >&2
+  exit 2
+fi
+LAB="${ALPHA_LAB_ROOT}"
 HOMELAB_K3S="${HOMELAB_K3S:-${HOME}/Projects/homelab-k3s}"
 JARVIS_UP="${HOMELAB_K3S}/scripts/jarvis-up.sh"
 JARVIS_DOWN="${HOMELAB_K3S}/scripts/jarvis-down.sh"

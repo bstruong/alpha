@@ -17,7 +17,7 @@
 #     ./scripts/alpha_watchtower_kick.sh
 #   ALPHA_CAMPAIGN_FROM=ruby ./scripts/alpha_watchtower_kick.sh
 # Optional Job-pod apiserver override when ClusterIP is flaky (MagicDNS / LAN hostname):
-#   ALPHA_JOB_KUBERNETES_SERVICE_HOST=metrotower \
+#   ALPHA_JOB_KUBERNETES_SERVICE_HOST=<apiserver-hostname> \
 #   ALPHA_JOB_KUBERNETES_SERVICE_PORT=6443 \
 #     ./scripts/alpha_watchtower_kick.sh
 set -euo pipefail

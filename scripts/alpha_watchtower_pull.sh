@@ -3,7 +3,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-LAB="${ALPHA_LAB_ROOT:-${HOME}/Projects/alpha-lab}"
+if [[ -z "${ALPHA_LAB_ROOT:-}" ]]; then
+  echo "fail: set ALPHA_LAB_ROOT to your alpha-lab checkout" >&2
+  exit 2
+fi
+LAB="${ALPHA_LAB_ROOT}"
 WATCHTOWER_SSH="${WATCHTOWER_SSH:-watchtower}"
 REMOTE="${ALPHA_WATCHTOWER_ARTIFACTS:-/mnt/appdata/alpha/artifacts}"
 
