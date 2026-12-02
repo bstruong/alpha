@@ -117,7 +117,7 @@ stage_at_or_after() {
   if [[ "${MODE}" == "ops" ]]; then
     order=(all chat vault crm manifest)
   else
-    order=(all chat vault crm coding ruby frontend hotwire react manifest)
+    order=(all chat vault crm coding ruby frontend hotwire react react-ts manifest)
   fi
   for i in "${!order[@]}"; do
     [[ "${order[$i]}" == "${FROM}" ]] && from_i=$i
@@ -133,11 +133,12 @@ stage_at_or_after() {
     frontend) [[ "${MODE}" == "full" && $want_i -ge 6 ]] && return 0 ;;
     hotwire) [[ "${MODE}" == "full" && $want_i -ge 7 ]] && return 0 ;;
     react) [[ "${MODE}" == "full" && $want_i -ge 8 ]] && return 0 ;;
+    react-ts) [[ "${MODE}" == "full" && $want_i -ge 9 ]] && return 0 ;;
     manifest)
       if [[ "${MODE}" == "ops" ]]; then
         [[ $want_i -ge 4 ]] && return 0
       else
-        [[ $want_i -ge 9 ]] && return 0
+        [[ $want_i -ge 10 ]] && return 0
       fi
       ;;
   esac
@@ -160,11 +161,17 @@ assert_web_coding_scenario_dirs() {
   if stage_at_or_after react && [[ ! -d "${ROOT}/scenarios/react-coding" ]]; then
     missing+=("react-coding")
   fi
+  if stage_at_or_after react-ts && [[ ! -d "${ROOT}/scenarios/react-coding-ts" ]]; then
+    missing+=("react-coding-ts")
+  fi
   if stage_at_or_after ruby && [[ ! -d "${ROOT}/scenarios/web-rails/library" ]]; then
     missing+=("web-rails/library")
   fi
   if stage_at_or_after react && [[ ! -d "${ROOT}/scenarios/web-react/library" ]]; then
     missing+=("web-react/library")
+  fi
+  if stage_at_or_after react-ts && [[ ! -d "${ROOT}/scenarios/web-react-ts/library" ]]; then
+    missing+=("web-react-ts/library")
   fi
   if ((${#missing[@]})); then
     echo "fail: hollow campaign — missing scenario dirs required for ALPHA_CAMPAIGN_FROM=${FROM}: ${missing[*]}" | tee -a "$LOG"
@@ -417,6 +424,11 @@ if [[ "${MODE}" == "full" ]]; then
   if stage_at_or_after react; then
     for m in "${WEB_LATE_MODELS[@]}"; do
       run_pair "$m" react-coding react_coder
+    done
+  fi
+  if stage_at_or_after react-ts; then
+    for m in "${WEB_LATE_MODELS[@]}"; do
+      run_pair "$m" react-coding-ts react_ts_coder
     done
   fi
 fi

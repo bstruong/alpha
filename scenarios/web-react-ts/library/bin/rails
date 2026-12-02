@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Shim so Alpha's MinitestFile grader can drive this Vite app without grader-core
+# changes. `test` → Vitest; `db:prepare` → no-op (no Rails DB).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${ROOT}"
+
+ensure_node_modules() {
+  if [[ -d "${ROOT}/node_modules/vitest" ]]; then
+    return 0
+  fi
+
+  local baked="${ALPHA_WEB_REACT_TS_NODE_MODULES:-/usr/local/lib/alpha-web-react-ts/node_modules}"
+  if [[ -d "${baked}/vitest" ]]; then
+    rm -rf "${ROOT}/node_modules"
+    cp -a "${baked}" "${ROOT}/node_modules"
+    return 0
+  fi
+
+  if [[ -f "${ROOT}/package-lock.json" ]]; then
+    npm ci
+  else
+    npm install
+  fi
+}
+
+case "${1:-}" in
+  test)
+    ensure_node_modules
+    exec npm test
+    ;;
+  db:prepare)
+    # Drop any developer-copied node_modules before Sandbox.snapshot_seeded!
+    # so Vitest caches created during grading cannot register as path drift.
+    # `bin/rails test` rehydrates deps after the snapshot (extras in path are
+    # ignored by drifted_files).
+    rm -rf "${ROOT}/node_modules"
+    exit 0
+    ;;
+  *)
+    echo "alpha-web-react-ts bin/rails shim: unsupported command: $*" >&2
+    exit 1
+    ;;
+esac

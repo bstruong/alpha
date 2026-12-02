@@ -1,0 +1,10 @@
+--- a/src/components/HelloGreeting.tsx
++++ b/src/components/HelloGreeting.tsx
+@@ -3,6 +3,5 @@
+ }
+ 
+ export function HelloGreeting({ name }: HelloGreetingProps) {
+-  // BUGGY: ignores name prop
+-  return <p data-testid="hello-greeting">Hello!</p>
++  return <p data-testid="hello-greeting">Hello, {name}!</p>
+ }

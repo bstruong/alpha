@@ -1,0 +1,27 @@
+id: react-coding-ts
+description: "React (Vite/TypeScript) component coding on the web-react-ts library"
+base_app: ../web-react-ts/library
+role: react_ts_coder
+default_model: qwen36-coder-hybrid
+seed: 12345
+tasks:
+- hello-prop
+- controlled-input
+- list-filter
+- toggle-panel
+- form-submit-state
+budget:
+  wall_seconds: 360
+  max_tool_calls: 20
+qualification:
+  gate_pass_at_1: 1.0
+  graded_pass_at_1: 0.8
+profiles:
+  shipping:
+    bullet_cap: true
+    include_invariant: true
+    max_rung: L1
+  measurement:
+    bullet_cap: false
+    include_invariant: false
+    max_rung: L3

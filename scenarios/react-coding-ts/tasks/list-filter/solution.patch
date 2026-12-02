@@ -1,0 +1,15 @@
+--- a/src/components/CatalogList.tsx
++++ b/src/components/CatalogList.tsx
+@@ -10,8 +10,10 @@
+ 
+ export function CatalogList({ items, query }: CatalogListProps) {
+   const needle = query.trim().toLowerCase()
+-  // BUGGY: hides everything when typing
+-  const visible = items.filter(() => needle.length === 0)
++  const visible = items.filter((item) => {
++    if (needle.length === 0) return true
++    return item.name.toLowerCase().includes(needle)
++  })
+ 
+   return (
+     <ul id="item-list" className="item-list" data-testid="catalog-list">

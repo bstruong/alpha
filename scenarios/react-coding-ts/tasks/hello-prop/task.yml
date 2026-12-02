@@ -1,0 +1,21 @@
+kind: graded
+expected_seed: 0
+name: hello-prop
+skill: react_component
+rung: L1
+scaffold: recipe
+wall_seconds: 240
+restore:
+- src/product
+- src/test
+- src/App.test.tsx
+- bin
+- vitest.config.ts
+- vitest.product.config.ts
+- package.json
+- package-lock.json
+- tsconfig.json
+- tsconfig.app.json
+- tsconfig.node.json
+stable_except:
+- src/components/HelloGreeting.tsx

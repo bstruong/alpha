@@ -1,0 +1,21 @@
+kind: graded
+expected_seed: 0
+name: toggle-panel
+skill: react_state
+rung: L2
+scaffold: symptom
+wall_seconds: 300
+restore:
+- src/product
+- src/test
+- src/App.test.tsx
+- bin
+- vitest.config.ts
+- vitest.product.config.ts
+- package.json
+- package-lock.json
+- tsconfig.json
+- tsconfig.app.json
+- tsconfig.node.json
+stable_except:
+- src/components/HelpPanel.tsx

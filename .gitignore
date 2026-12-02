@@ -13,6 +13,9 @@ scenarios/web-rails/library/log/*.log
 scenarios/web-react/library/node_modules/
 scenarios/web-react/library/dist/
 scenarios/web-react/library/tmp/
+scenarios/web-react-ts/library/node_modules/
+scenarios/web-react-ts/library/dist/
+scenarios/web-react-ts/library/tmp/
 bench_*.txt
 *.log
 __pycache__/
