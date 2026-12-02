@@ -1,0 +1,13 @@
+--- a/src/components/SearchBox.tsx
++++ b/src/components/SearchBox.tsx
+@@ -18,8 +18,8 @@
+         id={id}
+         type="search"
+         name="query"
+-        value={value}
+-        onChange={(event) => onChange(event.target.value)}
++        defaultValue={value}
++        // BUGGY: uncontrolled; onChange never forwarded
+         data-testid="search-box"
+       />
+     </label>

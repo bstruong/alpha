@@ -15,6 +15,7 @@ module Alpha
       "frontend_coder" => "glm47-reap",
       "hotwire_coder" => "glm47-reap",
       "react_coder" => "glm47-reap",
+      "react_ts_coder" => "glm47-reap",
       "triager" => "qwen36-coder-hybrid",
       "sanitizer" => "gemma4-4b",
       "extractor" => "qwen36-coder-hybrid",

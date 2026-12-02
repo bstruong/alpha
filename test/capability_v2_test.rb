@@ -141,6 +141,7 @@ class CapabilityV2Test < AlphaTest
     assert_equal "frontend_coder", Alpha::Qualifier.infer_role("frontend-coding")
     assert_equal "hotwire_coder", Alpha::Qualifier.infer_role("hotwire-coding")
     assert_equal "react_coder", Alpha::Qualifier.infer_role("react-coding")
+    assert_equal "react_ts_coder", Alpha::Qualifier.infer_role("react-coding-ts")
   end
 
 end

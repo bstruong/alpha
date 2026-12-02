@@ -67,5 +67,20 @@ RUN npm ci \
     && test -d "${ALPHA_WEB_REACT_NODE_MODULES}/vitest" \
     && rm -rf /opt/alpha-build
 
+# Pre-bake Vite React (TypeScript) library node_modules for react-coding-ts.
+# Separate from the JS bake so typescript lands in the image without coupling
+# lockfiles. Changing package-lock.json requires rebuild + new digest pin.
+ENV ALPHA_WEB_REACT_TS_NODE_MODULES=/usr/local/lib/alpha-web-react-ts/node_modules
+WORKDIR /opt/alpha-build/web-react-ts
+COPY scenarios/web-react-ts/library/package.json \
+     scenarios/web-react-ts/library/package-lock.json \
+     ./
+RUN npm ci \
+    && mkdir -p /usr/local/lib/alpha-web-react-ts \
+    && cp -a node_modules "${ALPHA_WEB_REACT_TS_NODE_MODULES}" \
+    && test -d "${ALPHA_WEB_REACT_TS_NODE_MODULES}/vitest" \
+    && test -d "${ALPHA_WEB_REACT_TS_NODE_MODULES}/typescript" \
+    && rm -rf /opt/alpha-build
+
 WORKDIR /workspace
 CMD ["/bin/bash"]

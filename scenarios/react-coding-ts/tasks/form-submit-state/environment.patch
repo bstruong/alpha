@@ -1,0 +1,35 @@
+--- a/src/components/NoteForm.tsx
++++ b/src/components/NoteForm.tsx
+@@ -8,11 +8,11 @@
+   const [title, setTitle] = useState('')
+   const [submitted, setSubmitted] = useState<string | null>(null)
+   const trimmed = title.trim()
+-  const valid = trimmed.length > 0
++  // BUGGY: submit always enabled; no validation
++  const valid = true
+ 
+   function handleSubmit(event: FormEvent<HTMLFormElement>) {
+     event.preventDefault()
+-    if (!valid) return
+     setSubmitted(trimmed)
+     onSubmit?.(trimmed)
+   }
+@@ -27,16 +27,11 @@
+           name="title"
+           value={title}
+           onChange={(event) => setTitle(event.target.value)}
+-          aria-invalid={!valid && title.length > 0 ? 'true' : 'false'}
++          aria-invalid="false"
+           data-testid="note-title"
+         />
+       </label>
+-      {!valid && title.length > 0 ? (
+-        <p className="error" role="alert">
+-          Title is required
+-        </p>
+-      ) : null}
+-      <button type="submit" disabled={!valid} data-testid="note-submit">
++      <button type="submit" disabled={false} data-testid="note-submit">
+         Save note
+       </button>
+       {submitted ? (

@@ -1,0 +1,14 @@
+--- a/src/components/HelpPanel.tsx
++++ b/src/components/HelpPanel.tsx
+@@ -9,7 +9,10 @@
+         <button
+           type="button"
+           className="secondary"
+-          onClick={() => setOpen((value) => !value)}
++          onClick={() => {
++            // BUGGY: does not flip open state
++            setOpen(open)
++          }}
+           aria-expanded={open}
+           data-testid="help-toggle"
+         >
