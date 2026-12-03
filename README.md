@@ -2,9 +2,11 @@
 
 [![CI](https://github.com/bstruong/alpha/actions/workflows/ci.yml/badge.svg)](https://github.com/bstruong/alpha/actions/workflows/ci.yml)
 
-Headless evaluation harness for self-hosted open-weight LLMs on real coding tasks in Ruby/Rails, Hotwire, and React (JavaScript and TypeScript), plus structured-output tasks like triage, OCR extraction, and PII scrubbing.
+**Status:** Active
 
-Alpha runs deterministic scenarios against a local OpenAI-compatible inference endpoint (llama-server, vLLM, Ollama, and similar) and grades results without LLM judges. Results and qualifications are written locally and gitignored; sanitized campaign artifacts live in [alpha-lab](https://github.com/bstruong/alpha-lab). It is aimed at models you run yourself, not frontier API benchmarking.
+Alpha is a headless evaluation harness for self-hosted open-weight LLMs. It runs deterministic scenarios against any OpenAI-compatible inference endpoint (llama-server, vLLM, Ollama, and similar) and grades results with exit codes, assertions, AST checks, and JSON schema validation. Graders never call an LLM judge.
+
+Suites cover Ruby/Rails, Hotwire, and React (JavaScript and TypeScript) coding tasks, plus structured-output work such as triage, OCR extraction, and PII scrubbing. Results and qualifications stay local and gitignored; sanitized campaign artifacts live in [alpha-lab](https://github.com/bstruong/alpha-lab). Aimed at models you run yourself, not frontier API benchmarking.
 
 ## Stack
 
@@ -102,6 +104,7 @@ Defaults assume a local llama-server on `127.0.0.1:8080`. Do not commit machine-
 ## Documentation
 
 - [`AGENTS.md`](AGENTS.md): harness invariants for automated agents
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to contribute
 - [`CONVENTIONS.md`](CONVENTIONS.md): disposable vs permanent output
 
 ## Campaign evidence
