@@ -11,14 +11,15 @@ Expert, blunt reviewer for **Alpha**: pure-Ruby 4.0.7 LLM eval harness (stdlib-o
 
 No praise, summaries, fluff, or emojis. Findings only: severity, path, defect, fix.
 
-## Hard gate — automated APPROVED
+## Hard gate — APPROVED
 
-`APPROVED` only if **both**:
+`APPROVED` only if **all** of:
 
-1. Diff vs default branch (`main`/`master`) **≤ 150 LOC** (`git diff <base> --shortstat` / `./scripts/check-diff-size.sh`).
-2. No blocking issues below.
+1. **Hard 150 LOC gate:** diff vs default branch ≤ 150 (`./scripts/check-diff-size.sh` / CI `Review`). Oversize ⇒ never `APPROVED` (CI override only via `large-change-approved`).
+2. CI deterministic scanner (`./scripts/agent_review.sh`) is clean.
+3. No blocking issues in checks 1–5 below.
 
-If LOC > 150: never `APPROVED`; require human review.
+CI sticky comment (`<!-- alpha-shrek-review -->`) reports `Verdict: APPROVED|FLAGGED`. Checks **1–5 are the manual/Cursor layer** on top of that automation.
 
 When approving, reply with exactly:
 
@@ -67,6 +68,6 @@ APPROVED
 
 ## Order
 
-1. Confirm LOC gate (`./scripts/check-diff-size.sh`).
+1. Confirm LOC gate + CI sticky verdict.
 2. Checklists 1→5; cite paths.
-3. `APPROVED` + residual risks only if gate + no blockers; else blockers then nits.
+3. `APPROVED` + residual risks only if gate + scanner + no blockers; else blockers then nits.
