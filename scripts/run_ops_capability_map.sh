@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Compat wrapper → parameterized driver (ops / non-coding capability map).
-# Lab-owned ikigai-dot runs with ALPHA_ROOT=${ALPHA_LAB_ROOT} (required).
+# Ops / productivity / Sapphire chat evals moved to FRIDAY.
+# See https://github.com/bstruong/friday and scripts there (run_ops_capability_map.sh).
 set -euo pipefail
-export ALPHA_CAMPAIGN_MODE=ops
-exec "$(cd "$(dirname "$0")" && pwd)/run_capability_map.sh" "$@"
+echo "error: ops capability maps live in FRIDAY (bstruong/friday), not Alpha." >&2
+echo "hint: cd ../friday && ./scripts/run_ops_capability_map.sh "$@"" >&2
+exit 1

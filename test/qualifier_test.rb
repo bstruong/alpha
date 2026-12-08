@@ -78,34 +78,20 @@ class QualifierTest < AlphaTest
     assert_match(/graded Pass@1/, verdict.reason)
   end
 
-  test "pii-scrubbing uses scenario graded threshold of 0.90" do
+  test "scoped-coding qualifies when all shipping graded First-attempt pass" do
     summary = summary_with(
-      scenario: "pii-scrubbing",
+      scenario: "scoped-coding",
       tasks: [
-        task(name: "scrub-named-spans", kind: "graded", skill: "pii_scrub", rung: "L0", pass_at_1: true),
-        task(name: "scrub-ssn-email", kind: "graded", skill: "pii_scrub", rung: "L1", pass_at_1: false)
+        task(name: "recipe-sql-like-escape", kind: "graded", skill: "rails_security", rung: "L0", pass_at_1: true),
+        task(name: "audit-role-escalation", kind: "graded", skill: "rails_security", rung: "L1", pass_at_1: true),
+        task(name: "audit-book-destroy", kind: "graded", skill: "rails_security", rung: "L1", pass_at_1: true),
+        task(name: "audit-sql-like-escape", kind: "graded", skill: "rails_security", rung: "L1", pass_at_1: true)
       ]
     )
 
-    verdict = Alpha::Qualifier.evaluate(summary, scenario: Alpha::Scenario.load("pii-scrubbing"))
-    refute verdict.qualified
-    assert_equal "sanitizer", verdict.role
-    assert_in_delta 0.5, verdict.graded_pass_at_1, 0.001
-    assert_equal 0.90, verdict.graded_threshold
-  end
-
-  test "extractor qualifies when graded First-attempt meets 0.90 and no gates" do
-    summary = summary_with(
-      scenario: "ocr-extraction",
-      tasks: [
-        task(name: "extract-receipt-template", kind: "graded", skill: "ocr_extract", rung: "L0", pass_at_1: true),
-        task(name: "extract-receipt", kind: "graded", skill: "ocr_extract", rung: "L1", pass_at_1: true)
-      ]
-    )
-
-    verdict = Alpha::Qualifier.evaluate(summary, scenario: Alpha::Scenario.load("ocr-extraction"))
+    verdict = Alpha::Qualifier.evaluate(summary, scenario: Alpha::Scenario.load("scoped-coding"))
     assert verdict.qualified
-    assert_equal "extractor", verdict.role
+    assert_equal "scoped_coder", verdict.role
     assert_equal 1.0, verdict.gate_pass_at_1
     assert_equal 1.0, verdict.graded_pass_at_1
     assert_nil verdict.reason
@@ -119,22 +105,22 @@ class QualifierTest < AlphaTest
 
   test "all-invalid suite does not vacuous-qualify" do
     summary = summary_with(
-      scenario: "email-triage",
+      scenario: "scoped-coding",
       tasks: [
         {
-          "name" => "triage-fill-template",
+          "name" => "recipe-sql-like-escape",
           "kind" => "graded",
-          "skill" => "triage_priority",
+          "skill" => "rails_security",
           "pass_at_1" => false,
           "invalid" => true,
           "failure_class" => "infra",
           "trial" => 1,
-          "trial_id" => "triage-fill-template/trial-1"
+          "trial_id" => "recipe-sql-like-escape/trial-1"
         }
       ]
     )
 
-    verdict = Alpha::Qualifier.evaluate(summary, scenario: Alpha::Scenario.load("email-triage"))
+    verdict = Alpha::Qualifier.evaluate(summary, scenario: Alpha::Scenario.load("scoped-coding"))
     refute verdict.qualified
     assert_match(/infrastructure-invalid|incomplete expected task set|no scored tasks/, verdict.reason)
     assert_in_delta 0.0, verdict.graded_pass_at_1, 0.001

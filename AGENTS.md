@@ -1,6 +1,6 @@
 # Alpha — Agent & Harness Conventions
 
-Headless evaluation and benchmarking harness for self-hosted open-weight LLMs (Ruby/Rails coding focus).
+Headless evaluation and benchmarking harness for self-hosted open-weight LLMs (Ruby/Rails/Hotwire/React coding focus). Ops / Sapphire / productivity chat evals live in [FRIDAY](https://github.com/bstruong/friday) ([friday-labs](https://github.com/bstruong/friday-labs) for evidence).
 
 ## Stack & Commands
 - **Runtime:** Pure Ruby 4.0.7 CLI (`mise exec -- ruby ...`, zero runtime gems).

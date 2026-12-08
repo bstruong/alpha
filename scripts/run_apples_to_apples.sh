@@ -75,8 +75,6 @@ run_and_qualify() {
   fi
 }
 
-run_and_qualify pii-scrubbing
-run_and_qualify ocr-extraction
 run_and_qualify scoped-coding --repair --no-gate-halt
 run_and_qualify qwen36-daily --repair --no-gate-halt
 

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/bstruong/alpha/actions/workflows/ci.yml/badge.svg)](https://github.com/bstruong/alpha/actions/workflows/ci.yml)
 
-Headless evaluation harness for self-hosted open-weight LLMs on real coding tasks in Ruby/Rails, Hotwire, and React (JavaScript and TypeScript), plus structured-output tasks like triage, OCR extraction, and PII scrubbing.
+Headless evaluation harness for self-hosted open-weight LLMs on real coding tasks in Ruby/Rails, Hotwire, and React (JavaScript and TypeScript). Productivity chat / Sapphire ops evals live in [FRIDAY](https://github.com/bstruong/friday) with evidence in [friday-labs](https://github.com/bstruong/friday-labs).
 
 Alpha runs deterministic scenarios against a local OpenAI-compatible inference endpoint (llama-server, vLLM, Ollama, and similar) and grades results without LLM judges. Results and qualifications are written locally and gitignored; sanitized campaign artifacts live in [alpha-lab](https://github.com/bstruong/alpha-lab). It is aimed at models you run yourself, not frontier API benchmarking.
 
@@ -19,7 +19,7 @@ Alpha runs deterministic scenarios against a local OpenAI-compatible inference e
 ```
 lib/alpha/            # Harness domain: Scenario, Task, Sandbox, Grader, Executor, Runner, Report
 bin/alpha             # CLI: oracle, run, qualify, doctor, version
-scenarios/            # Suites (ruby-coding, react-coding, react-coding-ts, email-triage, …)
+scenarios/            # Coding suites (ruby-coding, react-coding, react-coding-ts, …)
 engine/               # llama-server presets and lifecycle helpers
 harness/pi/           # Pi coding-agent wiring
 prompts/              # Prompt presets
@@ -38,11 +38,8 @@ results/              # Regenerable run output (gitignored)
 | `hotwire-coding` | Rails Hotwire (Turbo/Stimulus) | L0-L4 | 5 |
 | `react-coding` | React 19 + JSX (Vite) | L1-L4 | 6 |
 | `react-coding-ts` | React 19 + TypeScript (Vite) | L1-L4 | 6 |
-| `email-triage` | Chat JSON / text triage | L0-L2 | 5 |
-| `ocr-extraction` | OCR to JSON extraction | L0-L1 | 2 |
-| `pii-scrubbing` | Text sanitization | L0-L1 | 2 |
 
-`web-rails`, `web-react`, and `web-react-ts` are shared base apps, not runnable suites.
+`web-rails`, `web-react`, and `web-react-ts` are shared base apps, not runnable suites. Ops / Sapphire chat batteries (`email-triage`, `pii-scrubbing`, `ocr-extraction`, `vault-*`) moved to [FRIDAY](https://github.com/bstruong/friday).
 
 ### React suites
 
@@ -117,6 +114,8 @@ bin/alpha qualify --run <run_id>
 ## Related repositories
 
 - [alpha-lab](https://github.com/bstruong/alpha-lab): sanitized campaign artifacts and lab scenarios
+- [FRIDAY](https://github.com/bstruong/friday): productivity chat + Sapphire ops evals (stripped from Alpha)
+- [friday-labs](https://github.com/bstruong/friday-labs): FRIDAY campaign evidence
 - [homelab-k3s](https://github.com/bstruong/homelab-k3s): optional JARVIS wake/lease (`scripts/jarvis-*.sh`)
 
 ## License

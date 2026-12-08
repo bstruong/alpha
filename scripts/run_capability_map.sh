@@ -2,8 +2,8 @@
 # Parameterized capability-map campaign driver (Watchtower Job graded suites only).
 #
 # Modes (ALPHA_CAMPAIGN_MODE):
-#   full  — chat + vault + crm + coding + web ladder + manifest (legacy v2)
-#   ops   — chat + vault + crm + manifest (non-coding ops only)
+#   full  — coding-only: coding + web ladder + manifest
+#   ops   — fails closed → FRIDAY (bstruong/friday / friday-labs)
 #
 # Lab-owned scenarios (ikigai-dot) always run with:
 #   ALPHA_ROOT="${ALPHA_LAB_ROOT}"  # required; fail closed if unset
@@ -13,7 +13,7 @@
 #
 # Compat wrappers:
 #   scripts/run_capability_map_v2.sh  → MODE=full
-#   scripts/run_ops_capability_map.sh → MODE=ops
+#   scripts/run_ops_capability_map.sh → fails closed → FRIDAY
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -44,9 +44,9 @@ case "${MODE}" in
     LOG_PREFIX="capability-map-v2"
     ;;
   ops)
-    LEASE_HOLDER="${JARVIS_LEASE_HOLDER:-alpha-campaign}"
-    LEASE_MINUTES="${JARVIS_LEASE_MINUTES:-480}"
-    LOG_PREFIX="ops-capability-map"
+    echo "fail: ops / Sapphire / productivity chat evals live in FRIDAY, not Alpha." >&2
+    echo "hint: use https://github.com/bstruong/friday (scripts/run_ops_capability_map.sh); evidence → friday-labs" >&2
+    exit 2
     ;;
   *)
     echo "fail: unknown ALPHA_CAMPAIGN_MODE=${MODE} (expected full|ops)" >&2
@@ -83,13 +83,9 @@ mkdir -p results/logs reports qualifications
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 LOG="${ARTIFACT_ROOT}/results/logs/${LOG_PREFIX}-${STAMP}.log"
 
-CHAT_MODELS=(gemma4-4b gemma4-12b gemma4-27b qwen25-coder-14b qwen36-coder-hybrid glm47-reap)
-EXTRACT_MODELS=(qwen25-coder-14b qwen36-coder-hybrid glm47-reap)
 CODING_MODELS=(qwen25-coder-14b qwen36-coder-hybrid glm47-reap)
-CRM_MODELS=(gemma4-4b gemma4-12b qwen25-coder-14b)
 WEB_EARLY_MODELS=(qwen36-coder-hybrid glm47-reap)
 WEB_LATE_MODELS=(qwen36-coder-hybrid glm47-reap)
-OPS_MODELS=(glm47-reap qwen36-coder-hybrid qwen25-coder-14b gemma4-4b gemma4-12b gemma4-27b)
 
 alpha_exec() {
   if command -v mise >/dev/null 2>&1; then
@@ -113,41 +109,27 @@ date -u | tee -a "$LOG"
 stage_at_or_after() {
   local want="$1"
   local from_i=-1 want_i=-1 i
-  local order
-  if [[ "${MODE}" == "ops" ]]; then
-    order=(all chat vault crm manifest)
-  else
-    order=(all chat vault crm coding ruby frontend hotwire react react-ts manifest)
-  fi
+  # full = coding-only (ops fails closed before reaching here)
+  local order=(all coding ruby frontend hotwire react react-ts manifest)
   for i in "${!order[@]}"; do
     [[ "${order[$i]}" == "${FROM}" ]] && from_i=$i
     [[ "${order[$i]}" == "${want}" ]] && want_i=$i
   done
   [[ $from_i -lt 0 || "${FROM}" == "all" ]] && return 0
   case "${FROM}" in
-    chat) [[ $want_i -ge 1 ]] && return 0 ;;
-    vault) [[ $want_i -ge 2 ]] && return 0 ;;
-    crm) [[ $want_i -ge 3 ]] && return 0 ;;
-    coding) [[ "${MODE}" == "full" && $want_i -ge 4 ]] && return 0 ;;
-    ruby) [[ "${MODE}" == "full" && $want_i -ge 5 ]] && return 0 ;;
-    frontend) [[ "${MODE}" == "full" && $want_i -ge 6 ]] && return 0 ;;
-    hotwire) [[ "${MODE}" == "full" && $want_i -ge 7 ]] && return 0 ;;
-    react) [[ "${MODE}" == "full" && $want_i -ge 8 ]] && return 0 ;;
-    react-ts) [[ "${MODE}" == "full" && $want_i -ge 9 ]] && return 0 ;;
-    manifest)
-      if [[ "${MODE}" == "ops" ]]; then
-        [[ $want_i -ge 4 ]] && return 0
-      else
-        [[ $want_i -ge 10 ]] && return 0
-      fi
-      ;;
+    coding) [[ $want_i -ge 1 ]] && return 0 ;;
+    ruby) [[ $want_i -ge 2 ]] && return 0 ;;
+    frontend) [[ $want_i -ge 3 ]] && return 0 ;;
+    hotwire) [[ $want_i -ge 4 ]] && return 0 ;;
+    react) [[ $want_i -ge 5 ]] && return 0 ;;
+    react-ts) [[ $want_i -ge 6 ]] && return 0 ;;
+    manifest) [[ $want_i -ge 7 ]] && return 0 ;;
   esac
   return 1
 }
 
 # Fail closed: incomplete pin / hollow PVC must not Complete OK for web ladder stages.
 assert_web_coding_scenario_dirs() {
-  [[ "${MODE}" == "full" ]] || return 0
   local missing=()
   if stage_at_or_after ruby && [[ ! -d "${ROOT}/scenarios/ruby-coding" ]]; then
     missing+=("ruby-coding")
@@ -351,86 +333,37 @@ PY
   fi
 }
 
-if stage_at_or_after chat; then
-  if [[ "${MODE}" == "ops" ]]; then
-    for m in "${OPS_MODELS[@]}"; do
-      run_pair "$m" email-triage triager
-      run_pair "$m" pii-scrubbing sanitizer
-      run_pair "$m" ocr-extraction extractor
-    done
-  else
-    for m in "${CHAT_MODELS[@]}"; do
-      run_pair "$m" email-triage triager
-    done
-    for m in "${EXTRACT_MODELS[@]}"; do
-      run_pair "$m" pii-scrubbing sanitizer
-      run_pair "$m" ocr-extraction extractor
-    done
-  fi
+if stage_at_or_after coding; then
+  for m in "${CODING_MODELS[@]}"; do
+    run_pair "$m" scoped-coding scoped_coder
+    run_pair "$m" ledger-coding ledger_coder
+    run_pair "$m" qwen36-daily coder
+  done
 fi
-
-if stage_at_or_after vault; then
-  if [[ "${MODE}" == "ops" ]]; then
-    for m in "${OPS_MODELS[@]}"; do
-      run_pair "$m" vault-extract vault_extractor
-      run_pair "$m" vault-sanitize vault_sanitizer
-      run_pair "$m" vault-reconcile recon_ops
-    done
-  else
-    for m in "${EXTRACT_MODELS[@]}"; do
-      run_pair "$m" vault-extract vault_extractor
-      run_pair "$m" vault-sanitize vault_sanitizer
-      run_pair "$m" vault-reconcile recon_ops
-    done
-  fi
+if stage_at_or_after ruby; then
+  for m in "${WEB_EARLY_MODELS[@]}"; do
+    run_pair "$m" ruby-coding ruby_coder
+  done
 fi
-
-# ikigai-dot is owned solely by alpha-lab
-if stage_at_or_after crm; then
-  if [[ "${MODE}" == "ops" ]]; then
-    for m in "${OPS_MODELS[@]}"; do
-      run_pair "$m" ikigai-dot crm_ops "${LAB}"
-    done
-  else
-    for m in "${CRM_MODELS[@]}"; do
-      run_pair "$m" ikigai-dot crm_ops "${LAB}"
-    done
-  fi
+if stage_at_or_after frontend; then
+  for m in "${WEB_EARLY_MODELS[@]}"; do
+    run_pair "$m" frontend-coding frontend_coder
+  done
 fi
-
-if [[ "${MODE}" == "full" ]]; then
-  if stage_at_or_after coding; then
-    for m in "${CODING_MODELS[@]}"; do
-      run_pair "$m" scoped-coding scoped_coder
-      run_pair "$m" ledger-coding ledger_coder
-      run_pair "$m" qwen36-daily coder
-    done
-  fi
-  if stage_at_or_after ruby; then
-    for m in "${WEB_EARLY_MODELS[@]}"; do
-      run_pair "$m" ruby-coding ruby_coder
-    done
-  fi
-  if stage_at_or_after frontend; then
-    for m in "${WEB_EARLY_MODELS[@]}"; do
-      run_pair "$m" frontend-coding frontend_coder
-    done
-  fi
-  if stage_at_or_after hotwire; then
-    for m in "${WEB_LATE_MODELS[@]}"; do
-      run_pair "$m" hotwire-coding hotwire_coder
-    done
-  fi
-  if stage_at_or_after react; then
-    for m in "${WEB_LATE_MODELS[@]}"; do
-      run_pair "$m" react-coding react_coder
-    done
-  fi
-  if stage_at_or_after react-ts; then
-    for m in "${WEB_LATE_MODELS[@]}"; do
-      run_pair "$m" react-coding-ts react_ts_coder
-    done
-  fi
+if stage_at_or_after hotwire; then
+  for m in "${WEB_LATE_MODELS[@]}"; do
+    run_pair "$m" hotwire-coding hotwire_coder
+  done
+fi
+if stage_at_or_after react; then
+  for m in "${WEB_LATE_MODELS[@]}"; do
+    run_pair "$m" react-coding react_coder
+  done
+fi
+if stage_at_or_after react-ts; then
+  for m in "${WEB_LATE_MODELS[@]}"; do
+    run_pair "$m" react-coding-ts react_ts_coder
+  done
 fi
 
 if stage_at_or_after manifest; then
@@ -449,8 +382,9 @@ import json, glob, os
 ids=[]
 seen=set()
 mode=os.environ.get("MODE","full")
-ops={"email-triage","ocr-extraction","pii-scrubbing","vault-extract","vault-sanitize","vault-reconcile","ikigai-dot"}
-limit=120 if mode=="ops" else 80
+# Ops mode fails closed before this script body; keep empty so coding-only maps skip ops filter.
+ops=set()
+limit=80
 for root in [os.environ["ROOT"], os.environ["LAB"], os.environ.get("ARTIFACT_ROOT","")]:
     if not root:
         continue
