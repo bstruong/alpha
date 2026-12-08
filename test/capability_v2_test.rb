@@ -51,36 +51,40 @@ class CapabilityV2Test < AlphaTest
 
   test "Qualifier excludes invalid trials from Pass@1 rates but rejects infra rows" do
     summary = {
-      "scenario" => "ocr-extraction",
+      "scenario" => "scoped-coding",
       "prompt_preset" => "shipping",
       "suite_complete" => true,
       "dry_run" => false,
       "tasks" => [
-        { "name" => "extract-receipt-template", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L0", "skill" => "ocr_extract", "credit" => 1.0, "trial" => 1, "trial_id" => "a" },
-        { "name" => "extract-receipt", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L1", "skill" => "ocr_extract", "credit" => 1.0, "trial" => 1, "trial_id" => "b" },
-        { "name" => "broken", "kind" => "graded", "pass_at_1" => false, "invalid" => true, "failure_class" => "infra", "rung" => "L1", "trial" => 1, "trial_id" => "c" }
+        { "name" => "recipe-sql-like-escape", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L0", "skill" => "rails_security", "credit" => 1.0, "trial" => 1, "trial_id" => "a" },
+        { "name" => "audit-role-escalation", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L1", "skill" => "rails_security", "credit" => 1.0, "trial" => 1, "trial_id" => "b" },
+        { "name" => "audit-book-destroy", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L1", "skill" => "rails_security", "credit" => 1.0, "trial" => 1, "trial_id" => "c" },
+        { "name" => "audit-sql-like-escape", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L1", "skill" => "rails_security", "credit" => 1.0, "trial" => 1, "trial_id" => "d" },
+        { "name" => "broken", "kind" => "graded", "pass_at_1" => false, "invalid" => true, "failure_class" => "infra", "rung" => "L1", "trial" => 1, "trial_id" => "e" }
       ]
     }
-    verdict = Alpha::Qualifier.evaluate(summary, scenario: Alpha::Scenario.load("ocr-extraction"))
+    verdict = Alpha::Qualifier.evaluate(summary, scenario: Alpha::Scenario.load("scoped-coding"))
     refute verdict.qualified
     assert_match(/infrastructure-invalid|incomplete expected task set/, verdict.reason)
     assert_equal 1.0, verdict.graded_pass_at_1
     assert_equal "L1", verdict.max_rung
   end
 
-  test "Qualifier qualifies complete clean ocr shipping suite" do
+  test "Qualifier qualifies complete clean scoped-coding shipping suite" do
     summary = {
-      "scenario" => "ocr-extraction",
+      "scenario" => "scoped-coding",
       "prompt_preset" => "shipping",
       "suite_complete" => true,
       "dry_run" => false,
       "qualification_eligible" => true,
       "tasks" => [
-        { "name" => "extract-receipt-template", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L0", "skill" => "ocr_extract", "credit" => 1.0, "trial" => 1, "trial_id" => "a" },
-        { "name" => "extract-receipt", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L1", "skill" => "ocr_extract", "credit" => 1.0, "trial" => 1, "trial_id" => "b" }
+        { "name" => "recipe-sql-like-escape", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L0", "skill" => "rails_security", "credit" => 1.0, "trial" => 1, "trial_id" => "a" },
+        { "name" => "audit-role-escalation", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L1", "skill" => "rails_security", "credit" => 1.0, "trial" => 1, "trial_id" => "b" },
+        { "name" => "audit-book-destroy", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L1", "skill" => "rails_security", "credit" => 1.0, "trial" => 1, "trial_id" => "c" },
+        { "name" => "audit-sql-like-escape", "kind" => "graded", "pass_at_1" => true, "scored" => true, "rung" => "L1", "skill" => "rails_security", "credit" => 1.0, "trial" => 1, "trial_id" => "d" }
       ]
     }
-    verdict = Alpha::Qualifier.evaluate(summary, scenario: Alpha::Scenario.load("ocr-extraction"))
+    verdict = Alpha::Qualifier.evaluate(summary, scenario: Alpha::Scenario.load("scoped-coding"))
     assert verdict.qualified, verdict.reason
     assert_equal 1.0, verdict.graded_pass_at_1
     assert_equal "none", verdict.routing_authority
@@ -106,7 +110,7 @@ class CapabilityV2Test < AlphaTest
       summary = {
         "schema" => "alpha.report.v2",
         "run_id" => run_id,
-        "scenario" => "ocr-extraction",
+        "scenario" => "scoped-coding",
         "model_id" => "qwen25-coder-14b",
         "prompt_preset" => "shipping",
         "aggregate" => {
@@ -117,7 +121,7 @@ class CapabilityV2Test < AlphaTest
           "failure_class_histogram" => { "none" => 1 }
         },
         "tasks" => [
-          { "name" => "extract-receipt", "kind" => "graded", "pass_at_1" => true, "rung" => "L1", "skill" => "ocr_extract", "credit" => 1.0, "failure_class" => "none" }
+          { "name" => "audit-sql-like-escape", "kind" => "graded", "pass_at_1" => true, "rung" => "L1", "skill" => "rails_security", "credit" => 1.0, "failure_class" => "none" }
         ]
       }
       File.write(File.join(run_dir, "summary.json"), JSON.pretty_generate(summary))
@@ -125,7 +129,7 @@ class CapabilityV2Test < AlphaTest
       assert_equal 1, rows.size
       md = Alpha::CapabilityMap.render_markdown(rows)
       assert_match(/qwen25-coder-14b/, md)
-      assert_match(/extractor/, md)
+      assert_match(/scoped_coder/, md)
     end
   end
 
