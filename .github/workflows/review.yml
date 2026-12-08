@@ -1,0 +1,62 @@
+name: Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shrek-review:
+    name: Shrek review gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Diff size gate (≤150 LOC)
+        id: size
+        continue-on-error: true
+        env:
+          DIFF_BASE: origin/${{ github.base_ref }}
+        run: |
+          if [[ "${{ contains(github.event.pull_request.labels.*.name, 'large-change-approved') }}" == "true" ]]; then
+            echo "large-change-approved — size gate overridden"
+            exit 0
+          fi
+          ./scripts/check-diff-size.sh
+
+      - name: Deterministic invariant scan
+        id: invariants
+        continue-on-error: true
+        run: ./scripts/agent_review.sh
+
+      - name: Sticky PR comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SIZE_OUTCOME: ${{ steps.size.outcome }}
+          INV_OUTCOME: ${{ steps.invariants.outcome }}
+        run: |
+          MARKER='<!-- alpha-shrek-review -->'
+          if [[ "$SIZE_OUTCOME" == success && "$INV_OUTCOME" == success ]]; then
+            BODY=$(printf '%s\n\nVerdict: APPROVED\n- Diff size gate passed (or large-change-approved).\n- Deterministic invariant scan clean.\n' "$MARKER")
+          else
+            BODY=$(printf '%s\n\nVerdict: FLAGGED\n- Diff size: %s (≤150 LOC unless large-change-approved).\n- Invariant scan: %s (see job log).\n' "$MARKER" "$SIZE_OUTCOME" "$INV_OUTCOME")
+          fi
+          CID=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" \
+            --jq ".[] | select(.body | contains(\"$MARKER\")) | .id" | head -n1)
+          if [[ -n "$CID" ]]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$CID" -f body="$BODY"
+          else
+            gh api -X POST "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" -f body="$BODY"
+          fi
+      - name: Enforce failing gates
+        if: steps.size.outcome == 'failure' || steps.invariants.outcome == 'failure'
+        run: exit 1

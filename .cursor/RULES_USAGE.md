@@ -1,28 +1,23 @@
 # Cursor rules usage — Alpha code review
 
-PR review is **Composer-based Shrek** via `.cursor/rules/code-review.mdc`. There is **no** GitHub Actions LLM reviewer and **no** paid API review path (no OpenAI/Jules/GHA autofill).
+Two free layers: CI deterministic gates (`.github/workflows/review.yml`) + Composer Shrek (`.cursor/rules/code-review.mdc`). No paid APIs, API keys, or hosted AI review.
 
-## 1. Size gate
+## 1. Automated gates (CI)
+
+On each PR, `Review` runs `./scripts/check-diff-size.sh` vs the PR base (hard **150 LOC**; override only with `large-change-approved`), `./scripts/agent_review.sh` (no network/LLM), and one sticky comment (`<!-- alpha-shrek-review -->`) with `Verdict: APPROVED` or `Verdict: FLAGGED`.
 
 ```bash
-./scripts/check-diff-size.sh
+DIFF_BASE=origin/main ./scripts/check-diff-size.sh
+./scripts/agent_review.sh
 ```
 
-Must exit 0 (≤ 150 LOC vs default branch). If it fails, do not treat an automated review as `APPROVED`.
+## 2. Manual / Cursor layer (checks 1–5)
 
-## 2. Ask Composer / Chat for review
+Attach `@git diff main..HEAD`, `@code-review.mdc`, and one-sentence PR intent. Intent / Alignment / Correctness / Safety / Best Practices sit on top of CI and are still required for merge `APPROVED`.
 
-Attach:
-
-1. `@git diff main..HEAD` (or `master` if that is the default branch)
-2. `@code-review.mdc`
-3. One sentence stating the PR intent
-
-Example:
-
-> Intent: add diff-size gate + Cursor code-review rule for Alpha. Review with `@code-review.mdc` and `@git diff main..HEAD`.
+Optional (not a dependency): same prompt against a local Ollama model — never wire paid cloud LLM review into Actions.
 
 ## Notes
 
 - Clean → `APPROVED` + 1–2 residual-risk bullets; else issue bullets only.
-- Prefer small PRs; oversized diffs fail step 1 until split.
+- Prefer small PRs; oversized diffs fail the hard size gate until split or labeled.
