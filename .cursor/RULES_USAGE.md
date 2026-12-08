@@ -1,5 +1,7 @@
 # Cursor rules usage — Alpha code review
 
+PR review is **Composer-based Shrek** via `.cursor/rules/code-review.mdc`. There is **no** GitHub Actions LLM reviewer and **no** paid API review path (no OpenAI/Jules/GHA autofill).
+
 ## 1. Size gate
 
 ```bash
@@ -19,3 +21,8 @@ Attach:
 Example:
 
 > Intent: add diff-size gate + Cursor code-review rule for Alpha. Review with `@code-review.mdc` and `@git diff main..HEAD`.
+
+## Notes
+
+- Clean → `APPROVED` + 1–2 residual-risk bullets; else issue bullets only.
+- Prefer small PRs; oversized diffs fail step 1 until split.

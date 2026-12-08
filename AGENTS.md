@@ -8,6 +8,7 @@ Headless evaluation and benchmarking harness for self-hosted open-weight LLMs (R
 - **Zero-model self-test:** `mise exec -- bin/alpha oracle --scenario qwen36-daily` (or `--task <name>`)
 - **Unit tests:** `mise exec -- bundle exec rake test`
 - **Lint:** `mise exec -- bundle exec rubocop`
+- **PR review:** Composer Shrek agent per `.cursor/rules/code-review.mdc` (see `.cursor/RULES_USAGE.md`). No paid-API / GHA LLM reviewer. Merge when CI is green and Shrek says `APPROVED`; do not send PRs to Brian.
 - **Watchtower campaigns (graded suites):** submit with `scripts/alpha_watchtower_kick.sh`, then disconnect — the Job owns `jarvis-session` begin/heartbeat/end. Requires [homelab-k3s#41](https://github.com/bstruong/homelab-k3s/pull/41) deployed. Status: `scripts/alpha_watchtower_status.sh` (reads `lease/jarvis-gpu`). Review: `scripts/alpha_watchtower_review.sh`. Optional promote: `scripts/alpha_watchtower_pull.sh`. Local campaign script runs are diagnostic only and are not graded evidence.
 
 ## Core Invariants
