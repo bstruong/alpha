@@ -1,0 +1,11 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+# Vendored entrypoint. Prefer local skills/ copy when pinned; else alpha skill.
+
+candidates = [
+  File.expand_path("../skills/rails-react-skill/bin/ai-dev", __dir__),
+  File.expand_path("../../../../../skills/rails-react-skill/bin/ai-dev", __dir__)
+]
+target = candidates.find { |p| File.file?(p) }
+abort "ai-dev skill missing" unless target
+exec(RbConfig.ruby, target, *ARGV)
