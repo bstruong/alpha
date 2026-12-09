@@ -20,10 +20,13 @@ module Alpha
     def call(trials: 1, keep_sandbox: false, dry_run: false, no_gate_halt: false, thinking: "low",
              temperature: nil)
       run_id = "#{Time.now.utc.strftime("%Y%m%dT%H%M%SZ")}-#{scenario.id}"
+      arm = ENV.fetch("ALPHA_CAMPAIGN_ARM", "").strip
+      run_id = "#{run_id}-#{arm}" unless arm.empty?
       resolved_temperature = temperature.nil? ? Alpha::Executor.default_temperature : temperature.to_f
       puts "=== Alpha Run: #{run_id} ==="
       puts "Scenario: #{scenario.id} | Model: #{inference_target&.model_id} | Profile: #{scenario.profile.name}"
       puts "Thinking: #{thinking} | Temperature: #{resolved_temperature} | Suite complete: #{@suite_complete}"
+      puts "Campaign arm: #{arm}" unless arm.empty?
       puts "Tasks: #{scenario.tasks.map(&:name).join(", ")}"
       puts ""
 

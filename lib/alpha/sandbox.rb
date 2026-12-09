@@ -25,6 +25,7 @@ module Alpha
       seeded_dir = File.join(resolved_work, "seeded")
 
       copy_tree(resolved_library, app_dir)
+      strip_optional_ai_dev!(app_dir)
 
       sandbox = new(
         path: app_dir,
@@ -58,6 +59,18 @@ module Alpha
       end
       SKIP_DIRS.each { |name| FileUtils.mkdir_p(File.join(dest, name)) }
     end
+
+    # Campaign arm A: ALPHA_AI_DEV=0 removes vendored helper so the agent cannot
+    # call it. Unset / other values leave library contents unchanged (ai-dev stays
+    # optional when present).
+    def self.strip_optional_ai_dev!(app_dir)
+      return unless ENV["ALPHA_AI_DEV"] == "0"
+
+      FileUtils.rm_f(File.join(app_dir, "bin", "ai-dev"))
+      FileUtils.rm_rf(File.join(app_dir, "skills", "rails-react-skill"))
+      FileUtils.rm_f(File.join(app_dir, "skills", ".ai-dev-pin.json"))
+    end
+    private_class_method :strip_optional_ai_dev!
 
     def initialize(path:, work_dir: nil, seeded_path: nil, library_dir: nil)
       @path = path

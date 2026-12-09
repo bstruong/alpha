@@ -19,6 +19,9 @@
 #   ALPHA_CAMPAIGN_FROM=ruby ./scripts/alpha_watchtower_kick.sh
 #   ALPHA_CAMPAIGN_FROM=react ./scripts/alpha_watchtower_kick.sh
 #   ALPHA_CAMPAIGN_FROM=react-ts ./scripts/alpha_watchtower_kick.sh
+# Qwen4 std-KV A/B (temp 0; arms noaidev then aidev) — only after JARVIS serves qwen4-stdkv:
+#   ALPHA_CAMPAIGN_SCRIPT=scripts/run_qwen4_stdkv_ab.sh \
+#     ALPHA_CAMPAIGN_FROM=ruby ./scripts/alpha_watchtower_kick.sh
 # Optional Job-pod apiserver override when ClusterIP is flaky (MagicDNS / LAN hostname):
 #   ALPHA_JOB_KUBERNETES_SERVICE_HOST=<apiserver-hostname> \
 #   ALPHA_JOB_KUBERNETES_SERVICE_PORT=6443 \
@@ -33,6 +36,11 @@ CONTEXT="${KUBE_CONTEXT:-}"
 LEASE_NS="${JARVIS_K8S_NAMESPACE:-jarvis}"
 LEASE_NAME="${JARVIS_LEASE_NAME:-jarvis-gpu}"
 ALLOW_MOVING="${ALPHA_ALLOW_MOVING_REFS:-0}"
+CAMPAIGN_SCRIPT="${ALPHA_CAMPAIGN_SCRIPT:-}"
+JOB_SUFFIX="${ALPHA_JOB_NAME_SUFFIX:-}"
+if [[ -z "${JOB_SUFFIX}" && "${CAMPAIGN_SCRIPT}" == *run_qwen4_stdkv_ab* ]]; then
+  JOB_SUFFIX="qwen4-stdkv-ab"
+fi
 
 # Durable default matches homelab-k3s manifests/watchtower/alpha/runner-image.pin
 # (React JS+TS node_modules bake). Override after rebuild/push.
@@ -107,7 +115,11 @@ fi
 
 # Job names must be RFC 1123 (lowercase). Avoid %Y%m%dT…Z.
 stamp="$(date -u +%Y%m%d-%H%M%S)"
-job="alpha-campaign-${stamp}"
+if [[ -n "${JOB_SUFFIX}" ]]; then
+  job="alpha-campaign-${JOB_SUFFIX}-${stamp}"
+else
+  job="alpha-campaign-${stamp}"
+fi
 
 running="$(k -n "${NS}" get jobs -l app.kubernetes.io/name=alpha-runner \
   -o jsonpath='{range .items[?(@.status.active>0)]}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)"
@@ -132,7 +144,7 @@ if [[ -n "${lease_holder}" ]]; then
   echo "      Job entrypoint will CAS-acquire; stale holders expire via Lease TTL + reconciler."
 fi
 
-echo "==> creating Job ${NS}/${job} (FROM=${FROM})"
+echo "==> creating Job ${NS}/${job} (FROM=${FROM} script=${CAMPAIGN_SCRIPT:-scripts/run_capability_map.sh})"
 
 # Job pod templates are immutable after create — bake env into the manifest first.
 tmp="$(mktemp)"
@@ -142,7 +154,11 @@ k -n "${NS}" create job "${job}" --from="cronjob/${TEMPLATE}" --dry-run=client -
 # Optional Job-pod apiserver override (ClusterIP flake). Uses ALPHA_JOB_* so the
 # local kick shell does not set KUBERNETES_SERVICE_HOST and skip ssh kubectl.
 JOB_NAME="${job}" FROM="${FROM}" \
-ALPHA_CAMPAIGN_SCRIPT="${ALPHA_CAMPAIGN_SCRIPT:-}" \
+ALPHA_CAMPAIGN_SCRIPT="${CAMPAIGN_SCRIPT}" \
+ALPHA_CAMPAIGN_MODELS="${ALPHA_CAMPAIGN_MODELS:-}" \
+ALPHA_CAMPAIGN_ARM="${ALPHA_CAMPAIGN_ARM:-}" \
+ALPHA_AI_DEV="${ALPHA_AI_DEV:-}" \
+ALPHA_TEMPERATURE="${ALPHA_TEMPERATURE:-0}" \
 ALPHA_GIT_REF="${ALPHA_GIT_REF:-${ALPHA_GIT_SHA:-}}" \
 ALPHA_LAB_GIT_REF="${ALPHA_LAB_GIT_REF:-${ALPHA_LAB_GIT_SHA:-}}" \
 HOMELAB_GIT_REF="${HOMELAB_GIT_REF:-${HOMELAB_GIT_SHA:-}}" \
@@ -166,9 +182,13 @@ wanted = {
     "JARVIS_SESSION_RUN_ID": os.environ["JOB_NAME"],
     "ALPHA_JARVIS_DOWN_AFTER": "0",
     "ALPHA_ALLOW_MOVING_REFS": os.environ.get("ALPHA_ALLOW_MOVING_REFS") or "0",
+    "ALPHA_TEMPERATURE": os.environ.get("ALPHA_TEMPERATURE") or "0",
 }
 for key in (
     "ALPHA_CAMPAIGN_SCRIPT",
+    "ALPHA_CAMPAIGN_MODELS",
+    "ALPHA_CAMPAIGN_ARM",
+    "ALPHA_AI_DEV",
     "ALPHA_GIT_REF",
     "ALPHA_LAB_GIT_REF",
     "HOMELAB_GIT_REF",
