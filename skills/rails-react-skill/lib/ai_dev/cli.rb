@@ -6,6 +6,7 @@ require "pathname"
 require "digest"
 require "shellwords"
 require_relative "scaffold"
+require_relative "react_scaffold"
 require_relative "verify"
 
 module AiDev
@@ -30,6 +31,7 @@ module AiDev
       when "doctor" then doctor(root, opts)
       when "introspect" then introspect(root, argv, opts)
       when "rails:scaffold" then rails_scaffold(root, argv, opts)
+      when "react:scaffold" then react_scaffold(root, argv, opts)
       when "verify" then verify(root, argv, opts)
       else emit("FAIL", cmd, "?", [], "unknown", opts, USAGE)
       end
@@ -78,8 +80,36 @@ module AiDev
         return emit("FAIL", "introspect", "contract", [], "missing", opts, ENVX) unless path.file?
 
         emit("OK", "introspect", "contract", [path.relative_path_from(root).to_s], n.to_s, opts, OK, path.read)
-      else emit("FAIL", "introspect", kind.to_s, [], "schema|routes|contract", opts, USAGE)
+      when "types"
+        pat = nil
+        OptionParser.new { |o| o.on("--name P") { |v| pat = v } }.parse!(argv)
+        return emit("FAIL", "introspect", "types", [], "no tsconfig", opts, ENVX) unless root.join("tsconfig.json").file?
+
+        rx = /(?:export\s+(?:type|interface)\s+|type\s+|interface\s+)(\w+)/
+        hits = Dir[root.join("src/**/*.{ts,tsx}").to_s].flat_map { |f| File.read(f).scan(rx).flatten.map { |n| "#{n}@#{Pathname(f).relative_path_from(root)}" } }
+        hits.select! { |h| h.match?(/#{Regexp.escape(pat)}/i) } if pat && !pat.empty?
+        emit("OK", "introspect", "types", ["src/"], "name=#{pat}", opts, OK, hits.first(40).join("\n"))
+      else emit("FAIL", "introspect", kind.to_s, [], "schema|routes|types|contract", opts, USAGE)
       end
+    end
+
+    def react_scaffold(root, argv, opts)
+      name = argv.shift
+      return emit("FAIL", "react:scaffold", "", [], "NAME required", opts, USAGE) if name.to_s.empty?
+
+      ts = root.join("tsconfig.json").file?
+      hook = nil
+      contract = nil
+      OptionParser.new do |o|
+        o.on("--ts") { ts = true }
+        o.on("--js") { ts = false }
+        o.on("--hook H") { |v| hook = v }
+        o.on("--contract P") { |v| contract = v }
+      end.permute!(argv)
+      return emit("FAIL", "react:scaffold", name, [], "no package.json", opts, ENVX) unless root.join("package.json").file? || opts[:dry_run]
+
+      paths = AiDev::ReactScaffold.apply(root, name: name, ts: ts, hook: hook, contract: contract, dry_run: opts[:dry_run])
+      emit("OK", "react:scaffold", name, paths, "ts=#{ts} hook=#{hook} contract=#{contract} dry_run=#{opts[:dry_run]}", opts)
     end
 
     def rails_scaffold(root, argv, opts)
