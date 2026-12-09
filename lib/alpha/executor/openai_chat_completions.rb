@@ -4,6 +4,7 @@ require "fileutils"
 require "json"
 require "uri"
 require_relative "../http"
+require_relative "../smoke"
 
 module Alpha
   module Executor
@@ -15,7 +16,7 @@ module Alpha
 
       def call(task:, sandbox:, inference_target:, profile: "shipping",
                log_path: nil, telemetry_path: nil, timeout_s: DEFAULT_TIMEOUT,
-               max_tool_calls: nil)
+               max_tool_calls: nil, temperature: nil)
         # Accepted for Runner/PiRpc call parity; chat completions are tool-free.
         _ = max_tool_calls
         start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -42,10 +43,12 @@ module Alpha
         else 0
         end
 
+        resolved_temp = temperature.nil? ? Alpha::Executor.default_temperature : temperature.to_f
+
         payload = {
           "model" => inference_target.model_id,
           "messages" => messages,
-          "temperature" => 0.0,
+          "temperature" => resolved_temp,
           "seed" => 12345,
           "reasoning_budget" => reasoning_budget,
           "chat_template_kwargs" => { "thinking" => false, "enable_thinking" => false }
@@ -66,6 +69,13 @@ module Alpha
         output_content = ""
         timed_out = false
         exit_reason = "completed"
+        perf = {
+          prefill_tok_s: nil,
+          decode_tok_s: nil,
+          mtp_draft_tokens: nil,
+          mtp_accepted_tokens: nil,
+          mtp_acceptance_rate: nil
+        }
 
         begin
           res = Alpha::Http.start(uri, open_timeout: 5, read_timeout: timeout_s) do |http|
@@ -78,6 +88,7 @@ module Alpha
             usage = body["usage"] || {}
             prompt_tokens = usage["prompt_tokens"].to_i
             completion_tokens = usage["completion_tokens"].to_i
+            perf = Alpha::Smoke::Timings.from_response(body)
           else
             exit_reason = "http_error_#{res.code}"
             output_content = res.body.to_s
@@ -100,10 +111,14 @@ module Alpha
           === OpenAI Chat Completions Request ===
           URI: #{uri}
           Model: #{inference_target.model_id}
+          Temperature: #{resolved_temp}
           Messages: #{JSON.pretty_generate(messages)}
 
           === Response (#{exit_reason}) ===
           Wall ms: #{wall_ms}
+          Prefill tok/s: #{perf[:prefill_tok_s]}
+          Decode tok/s: #{perf[:decode_tok_s]}
+          MTP draft/accepted: #{perf[:mtp_draft_tokens]}/#{perf[:mtp_accepted_tokens]} (rate=#{perf[:mtp_acceptance_rate]})
           Usage: prompt=#{prompt_tokens}, completion=#{completion_tokens}
           Content:
           #{output_content}
@@ -112,7 +127,13 @@ module Alpha
         File.write(resolved_telemetry, JSON.pretty_generate({
           "tool_calls" => 0,
           "prompt_tokens" => prompt_tokens,
-          "completion_tokens" => completion_tokens
+          "completion_tokens" => completion_tokens,
+          "temperature" => resolved_temp,
+          "prefill_tok_s" => perf[:prefill_tok_s],
+          "decode_tok_s" => perf[:decode_tok_s],
+          "mtp_draft_tokens" => perf[:mtp_draft_tokens],
+          "mtp_accepted_tokens" => perf[:mtp_accepted_tokens],
+          "mtp_acceptance_rate" => perf[:mtp_acceptance_rate]
         }))
 
         Result.new(
@@ -122,7 +143,13 @@ module Alpha
           tool_calls: 0,
           prompt_tokens: prompt_tokens,
           completion_tokens: completion_tokens,
-          log_path: resolved_log
+          log_path: resolved_log,
+          temperature: resolved_temp,
+          prefill_tok_s: perf[:prefill_tok_s],
+          decode_tok_s: perf[:decode_tok_s],
+          mtp_draft_tokens: perf[:mtp_draft_tokens],
+          mtp_accepted_tokens: perf[:mtp_accepted_tokens],
+          mtp_acceptance_rate: perf[:mtp_acceptance_rate]
         )
       end
     end

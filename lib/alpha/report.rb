@@ -26,8 +26,10 @@ module Alpha
       tool_calls_total = task_records.sum { |t| t[:tool_calls] || 0 }
       tool_calls_mean = task_records.size.positive? ? (tool_calls_total.to_f / task_records.size).round(1) : 0.0
       wall_ms_total = task_records.sum { |t| t[:wall_ms] || 0 }
+      wall_min_total = (wall_ms_total / 60_000.0).round(4)
       prompt_tokens_total = task_records.sum { |t| t[:prompt_tokens] || 0 }
       completion_tokens_total = task_records.sum { |t| t[:completion_tokens] || 0 }
+      mtp_by_temperature = mtp_by_temperature_map(task_records)
       budgeted = task_records.select { |t| t[:latency_budget_ms] }
       within_budget_count = budgeted.count { |t| t[:within_budget] == true }
 
@@ -106,6 +108,7 @@ module Alpha
           "invalid_trials" => invalid.size,
           "tool_calls_mean" => tool_calls_mean,
           "wall_ms_total" => wall_ms_total,
+          "wall_min_total" => wall_min_total,
           "prompt_tokens_total" => prompt_tokens_total,
           "completion_tokens_total" => completion_tokens_total,
           "credit_mean" => credit_mean,
@@ -114,7 +117,8 @@ module Alpha
           "ceiling_rung" => highest,
           "latency_budgeted_tasks" => budgeted.size,
           "latency_within_budget" => within_budget_count,
-          "workflow_fit" => workflow_fit_summary(task_records)
+          "workflow_fit" => workflow_fit_summary(task_records),
+          "mtp_by_temperature" => mtp_by_temperature
         },
         "tasks" => task_records.map { |t| task_payload(t) }
       }
@@ -173,6 +177,13 @@ module Alpha
         "prompt_tokens" => t[:prompt_tokens] || 0,
         "completion_tokens" => t[:completion_tokens] || 0,
         "wall_ms" => t[:wall_ms] || 0,
+        "wall_min" => t[:wall_min] || ((t[:wall_ms] || 0).to_f / 60_000.0).round(4),
+        "temperature" => t[:temperature],
+        "prefill_tok_s" => t[:prefill_tok_s],
+        "decode_tok_s" => t[:decode_tok_s],
+        "mtp_draft_tokens" => t[:mtp_draft_tokens],
+        "mtp_accepted_tokens" => t[:mtp_accepted_tokens],
+        "mtp_acceptance_rate" => t[:mtp_acceptance_rate],
         "latency_budget_ms" => t[:latency_budget_ms],
         "workflow_tier" => t[:workflow_tier],
         "within_budget" => t[:within_budget],
@@ -181,6 +192,45 @@ module Alpha
       }
     end
     private_class_method :task_payload
+
+    # Aggregate MTP acceptance / decode throughput keyed by exact temperature string.
+    def self.mtp_by_temperature_map(task_records)
+      groups = Hash.new { |h, k| h[k] = { "draft_tokens" => 0, "accepted_tokens" => 0, "decode_tok_s" => [], "trials" => 0 } }
+      task_records.each do |t|
+        next if t[:temperature].nil? && t[:mtp_draft_tokens].nil? && t[:mtp_acceptance_rate].nil?
+
+        key = format("%.1f", t[:temperature].nil? ? 0.0 : t[:temperature].to_f)
+        g = groups[key]
+        g["trials"] += 1
+        g["draft_tokens"] += t[:mtp_draft_tokens].to_i
+        g["accepted_tokens"] += t[:mtp_accepted_tokens].to_i
+        g["decode_tok_s"] << t[:decode_tok_s].to_f if t[:decode_tok_s]
+        if t[:mtp_acceptance_rate]
+          g["acceptance_rate_samples"] ||= []
+          g["acceptance_rate_samples"] << t[:mtp_acceptance_rate].to_f
+        end
+      end
+
+      groups.keys.sort.each_with_object({}) do |key, out|
+        g = groups[key]
+        acceptance = if g["draft_tokens"].positive?
+          (g["accepted_tokens"].to_f / g["draft_tokens"]).round(4)
+        elsif g["acceptance_rate_samples"]&.any?
+          (g["acceptance_rate_samples"].sum / g["acceptance_rate_samples"].size).round(4)
+        end
+        mean_decode = if g["decode_tok_s"].any?
+          (g["decode_tok_s"].sum / g["decode_tok_s"].size).round(3)
+        end
+        out[key] = {
+          "trials" => g["trials"],
+          "draft_tokens" => g["draft_tokens"],
+          "accepted_tokens" => g["accepted_tokens"],
+          "acceptance_rate" => acceptance,
+          "decode_tok_s" => mean_decode
+        }
+      end
+    end
+    private_class_method :mtp_by_temperature_map
 
     def self.evidence_uri_for(t)
       run_id = t[:run_id]
@@ -429,8 +479,17 @@ module Alpha
       lines << "| Promotable | #{data["promotable"] ? "yes" : "no"} |"
       lines << "| Routing authority | #{status["routing_authority"] || "none"} |"
       lines << "| Mean tool calls | #{agg["tool_calls_mean"]} |"
-      lines << "| Total wall time | #{(agg["wall_ms_total"].to_i / 1000.0).round(1)}s |"
+      lines << "| Total wall time | #{(agg["wall_ms_total"].to_i / 1000.0).round(1)}s " \
+               "(#{agg["wall_min_total"] || (agg["wall_ms_total"].to_i / 60_000.0).round(4)} min) |"
       lines << "| Total tokens | #{agg["prompt_tokens_total"]} prompt / #{agg["completion_tokens_total"]} completion |"
+      mtp = agg["mtp_by_temperature"] || {}
+      if mtp.any?
+        mtp.each do |temp, row|
+          lines << "| MTP @ temp #{temp} | accept=#{row["acceptance_rate"] || "—"} " \
+                   "draft=#{row["draft_tokens"]} accepted=#{row["accepted_tokens"]} " \
+                   "decode_tok_s=#{row["decode_tok_s"] || "—"} |"
+        end
+      end
       if agg["latency_budgeted_tasks"].to_i.positive?
         lines << "| Latency within budget | #{agg["latency_within_budget"]}/#{agg["latency_budgeted_tasks"]} |"
         fit = agg["workflow_fit"] || {}

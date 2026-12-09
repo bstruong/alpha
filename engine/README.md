@@ -107,18 +107,36 @@ Coding tasks require `repeat-penalty = 1.0`. The running server had `repeat-pena
 
 ## 5. TurboQuant KV Fork Option
 
-The original specification referenced TurboQuant KV compression for 128k–256k context. In `llama.cpp-cuda` b10631, TurboQuant is **not implemented**. Allowed `-ctk` and `-ctv` options are:
+The original specification referenced TurboQuant KV compression for 128k-256k context. In `llama.cpp-cuda` b10631, TurboQuant is **not implemented**. Allowed `-ctk` and `-ctv` options are:
 `f32, f16, bf16, q8_0, q4_0, q4_1, iq4_nl, q5_0, q5_1`.
 
-**Why TurboQuant is not needed for Phase 1:**
+**Why TurboQuant is not needed for Qwen 3.6 Phase 1:**
 Because Qwen3.6 is a hybrid model with only 10 attention layers, 256k context at `q8_0` consumes only 2.66 GiB of VRAM. The RTX 3060 has 12 GB, leaving over 5.5 GB of free VRAM with `[qwen36-coder]`.
 
+**`[qwen4]` family (operator-supplied GGUF):**
+Presets `qwen4`, `qwen4-128k`, `qwen4-nomtp`, and `qwen4-ubatch-2048` request TurboQuant KV (`turbo4` keys, `turbo3` values) plus MTP (`--spec-type draft-mtp`, `--spec-draft-n-max 2` where enabled). Those cache types and draft-depth flag are **UNVERIFIED** against pinned b10631. `engine/bin/preflight.sh` and `Alpha::Engine::FlagCheck` **fail loud** if `llama-server --help` does not list them; there is no soft fallback. Point `LLAMA_SERVER_BIN` at a TurboQuant-capable binary before launching qwen4*.
+
+Also for qwen4*:
+- `model = ${QWEN4_GGUF}` (operator-supplied; identity/filename not verified in-repo)
+- `load-mode = mmap` (Engram/read-only table stays inside that GGUF on NVMe; no mlock; no engram-mod / ngram-mod / `--ple`)
+- `parallel = 1`, `cpu-moe = true`, `threads = 7`, default `ubatch-size = 1024`
+- Preflight prints GGUF size and warns when page-cache pressure is likely
+- Qwen 3.6 and other presets remain unchanged
+
+Workstation smoke (not graded; live smoke is not run in cloud agents):
+
+```bash
+export QWEN4_GGUF=/path/to/operator-supplied-qwen4-q4.gguf
+engine/bin/llama-up.sh single qwen4
+mise exec -- bin/alpha smoke -m qwen4 --temperature 0
+```
+
 **Optional Fork Path:**
-If TurboQuant KV is required for larger dense models or full-attention 512k context in Phase 4:
-1. Clone the TurboQuant fork repository into `experiments/turboquant-build/`.
+If you need a TurboQuant-capable binary:
+1. Clone a TurboQuant-capable llama.cpp fork into a local build directory (not committed).
 2. Build with CUDA support: `cmake -B build -DGGML_CUDA=ON && cmake --build build --config Release -j 8`.
 3. Point `LLAMA_SERVER_BIN` in `engine/workstation.env` to the custom binary.
-4. Evaluate quality and tok/s against baseline q8_0 via `validation/run_suite.py`.
+4. Re-run preflight / smoke; do not invent tok/s claims in-repo.
 
 ---
 
