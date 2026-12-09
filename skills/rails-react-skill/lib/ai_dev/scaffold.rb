@@ -18,6 +18,7 @@ module AiDev
       paths << write_controller(root, u, cls, table, cols, actions, json)
       paths << patch_routes(root, table, actions)
       paths << write_contract(root, u, table, cols, actions) if json
+      paths << write_integration_test(root, u, cls, table) if json
       paths
     end
 
@@ -84,6 +85,15 @@ module AiDev
       FileUtils.mkdir_p(path.dirname)
       attrs = cols.to_h { |n, t| [n, t] }.merge("id" => "integer")
       path.write(JSON.pretty_generate(name: u, resource: table, actions: actions.split(",").map(&:strip), attributes: attrs, json: { only: ["id"] + cols.map(&:first) }))
+      path.relative_path_from(root).to_s
+    end
+
+    def write_integration_test(root, u, cls, table)
+      path = root.join("test/integration/#{table}_test.rb")
+      FileUtils.mkdir_p(path.dirname)
+      unless path.file?
+        path.write("# frozen_string_literal: true\n\nrequire \"test_helper\"\n\nclass #{cls}sTest < ActionDispatch::IntegrationTest\n  test \"index hits #{cls}\" do\n    get #{table}_url\n    assert_response :success\n    assert_kind_of #{cls}, #{cls}.new\n  end\nend\n")
+      end
       path.relative_path_from(root).to_s
     end
   end

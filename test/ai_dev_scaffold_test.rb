@@ -33,6 +33,8 @@ class AiDevScaffoldTest < AlphaTest
       assert_includes root.join("config/routes.rb").read, "resources :widgets"
       assert_predicate root.join("app/models/widget.rb"), :file?
       assert Dir[root.join("db/migrate/*_create_widgets.rb").to_s].any?
+      assert_predicate root.join("test/integration/widgets_test.rb"), :file?
+      assert_match(/Widget/, root.join("test/integration/widgets_test.rb").read)
     end
   end
 end
