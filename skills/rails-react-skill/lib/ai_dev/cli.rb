@@ -5,6 +5,7 @@ require "optparse"
 require "pathname"
 require "digest"
 require "shellwords"
+require_relative "scaffold"
 
 module AiDev
   module Cli
@@ -87,8 +88,10 @@ module AiDev
       paths << "contracts/#{u}.json" if json
       detail = "actions=#{actions} fields=#{fields.join(" ")} json=#{json} dry_run=#{opts[:dry_run]}"
       return emit("OK", "rails:scaffold", u, paths, detail, opts) if opts[:dry_run]
+      return emit("FAIL", "rails:scaffold", u, [], "no rails", opts, ENVX) unless root.join("bin/rails").file? && root.join("config/application.rb").file?
 
-      emit("FAIL", "rails:scaffold", u, paths, "mutating scaffold in phase 1.4", opts, FAIL)
+      written = AiDev::Scaffold.apply(root, name: name, fields: fields, actions: actions, json: json)
+      emit("OK", "rails:scaffold", u, written, detail, opts)
     end
 
     def emit(status, cmd, subject, paths, summary, opts, code = OK, detail = "")
