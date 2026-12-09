@@ -228,11 +228,16 @@ module Alpha
     def graded_host_context
       watchtower = !ENV["KUBERNETES_SERVICE_HOST"].to_s.empty? &&
                    !ENV["JARVIS_SESSION_RUN_ID"].to_s.empty?
-      {
+      ctx = {
         "watchtower_job" => watchtower,
         "kubernetes" => !ENV["KUBERNETES_SERVICE_HOST"].to_s.empty?,
         "node_class" => Alpha.config.node_class
       }
+      arm = present(ENV["ALPHA_CAMPAIGN_ARM"])
+      ctx["campaign_arm"] = arm if arm
+      ai = present(ENV["ALPHA_AI_DEV"])
+      ctx["ai_dev"] = ai if ai
+      ctx
     end
 
     def hash_paths(paths)

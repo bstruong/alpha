@@ -86,6 +86,13 @@ LOG="${ARTIFACT_ROOT}/results/logs/${LOG_PREFIX}-${STAMP}.log"
 CODING_MODELS=(qwen25-coder-14b qwen36-coder-hybrid glm47-reap)
 WEB_EARLY_MODELS=(qwen36-coder-hybrid glm47-reap)
 WEB_LATE_MODELS=(qwen36-coder-hybrid glm47-reap)
+# Comma-separated override (e.g. qwen4-stdkv for Watchtower A/B campaigns).
+if [[ -n "${ALPHA_CAMPAIGN_MODELS:-}" ]]; then
+  IFS=',' read -r -a CODING_MODELS <<< "${ALPHA_CAMPAIGN_MODELS}"
+  WEB_EARLY_MODELS=("${CODING_MODELS[@]}")
+  WEB_LATE_MODELS=("${CODING_MODELS[@]}")
+fi
+export ALPHA_TEMPERATURE="${ALPHA_TEMPERATURE:-0}"
 
 alpha_exec() {
   if command -v mise >/dev/null 2>&1; then
@@ -99,6 +106,10 @@ echo "=== Capability-map campaign (${MODE}) ===" | tee "$LOG"
 echo "OPENAI_BASE_URL=${OPENAI_BASE_URL}" | tee -a "$LOG"
 echo "ALPHA_CAMPAIGN_MODE=${MODE}" | tee -a "$LOG"
 echo "ALPHA_CAMPAIGN_FROM=${FROM}" | tee -a "$LOG"
+echo "ALPHA_CAMPAIGN_MODELS=${ALPHA_CAMPAIGN_MODELS:-}" | tee -a "$LOG"
+echo "ALPHA_CAMPAIGN_ARM=${ALPHA_CAMPAIGN_ARM:-}" | tee -a "$LOG"
+echo "ALPHA_AI_DEV=${ALPHA_AI_DEV:-}" | tee -a "$LOG"
+echo "ALPHA_TEMPERATURE=${ALPHA_TEMPERATURE}" | tee -a "$LOG"
 echo "ALPHA_ARTIFACT_ROOT=${ARTIFACT_ROOT}" | tee -a "$LOG"
 echo "ALPHA_PROMOTE_LAB=${PROMOTE_LAB}" | tee -a "$LOG"
 echo "ALPHA_LAB_ROOT=${LAB}" | tee -a "$LOG"
@@ -271,12 +282,16 @@ run_pair() {
   local model="$1" scenario="$2" role="$3"
   local alpha_root="${4:-}"
   local extra_env=()
+  local qual_role="${role}"
+  if [[ -n "${ALPHA_CAMPAIGN_ARM:-}" ]]; then
+    qual_role="${role}_${ALPHA_CAMPAIGN_ARM}"
+  fi
   if [[ -n "${alpha_root}" ]]; then
     extra_env=(env "ALPHA_ROOT=${alpha_root}")
   fi
 
   echo "" | tee -a "$LOG"
-  echo "===== ${model} / ${scenario} (${role}) @ $(date -u) =====" | tee -a "$LOG"
+  echo "===== ${model} / ${scenario} (${qual_role}) arm=${ALPHA_CAMPAIGN_ARM:-none} ai_dev=${ALPHA_AI_DEV:-} temp=${ALPHA_TEMPERATURE} @ $(date -u) =====" | tee -a "$LOG"
   touch_lease
 
   local results_root="${alpha_root:-${ROOT}}/results/runs"
@@ -323,13 +338,13 @@ PY
 
   if [[ -n "${ship_id}" ]]; then
     if [[ -n "${meas_id}" ]]; then
-      "${extra_env[@]}" alpha_exec bin/alpha qualify --run "${ship_id}" --measurement-run "${meas_id}" --role "${role}" \
+      "${extra_env[@]}" alpha_exec bin/alpha qualify --run "${ship_id}" --measurement-run "${meas_id}" --role "${qual_role}" \
         2>&1 | tee -a "$LOG" || true
     else
-      "${extra_env[@]}" alpha_exec bin/alpha qualify --run "${ship_id}" --role "${role}" \
+      "${extra_env[@]}" alpha_exec bin/alpha qualify --run "${ship_id}" --role "${qual_role}" \
         2>&1 | tee -a "$LOG" || true
     fi
-    promote_qual "${model}" "${role}" "${alpha_root:-${ROOT}}"
+    promote_qual "${model}" "${qual_role}" "${alpha_root:-${ROOT}}"
   fi
 }
 
