@@ -5,6 +5,7 @@ require "json"
 require "timeout"
 require "digest"
 require "optparse"
+require "fileutils"
 
 module AiDev
   module Verify
@@ -12,12 +13,13 @@ module AiDev
     module_function
 
     def run(root, argv, opts, runner: method(:capture))
-      f = { rails: false, react: false, browser: false, fast: false }
-      OptionParser.new { |o| %i[rails react browser fast].each { |k| o.on("--#{k}") { f[k] = true } } }.permute!(argv)
+      f = { rails: false, react: false, browser: false, fast: false, screenshot: false }
+      OptionParser.new do |o|
+        %i[rails react browser fast screenshot].each { |k| o.on("--#{k}") { f[k] = true } }
+      end.permute!(argv)
       rails = f[:rails] || root.join("bin/rails").file?
       react = f[:react] || root.join("package.json").file?
       return [ENVX, "verify", "env", [], "no rails/react app", ""] unless rails || react
-      return [USAGE, "verify", "browser", [], "browser deferred to phase 1.6", ""] if f[:browser]
 
       paths = []
       if rails
@@ -28,10 +30,45 @@ module AiDev
         code, hunk, paths = react_steps(root, f, runner, paths)
         return [code, "verify", "react", paths, "fail", hunk] if code != OK
       end
+      if f[:browser]
+        code, hunk, paths = browser_steps(root, f, runner, paths, rails)
+        return [code, "verify", "browser", paths, "fail", hunk] if code != OK
+      end
       drift = pin_drift(root)
       return [FAIL, "verify", "drift", drift, "pin mismatch", drift.join("\n")] if drift.any?
 
       [OK, "verify", "ok", paths, "pass", ""]
+    end
+
+    def browser_steps(root, f, runner, paths, rails)
+      return [ENVX, "React --browser needs Cuprite path (not available)\n", paths] unless rails
+      return [ENVX, "missing test/support/product_browser.rb\n", paths] unless root.join("test/support/product_browser.rb").file?
+
+      chrome = ENV["ALPHA_CHROME_PATH"] || ENV["BROWSER_PATH"] || ENV["CHROME_PATH"]
+      chrome_ok = chrome && File.executable?(chrome)
+      unless chrome_ok
+        ac = root.join("lib/alpha_chrome.rb")
+        if ac.file?
+          # Prefer library helper when present; still hint ALPHA_CHROME_PATH on miss.
+          begin
+            require ac.to_s
+            chrome_ok = !!AlphaChrome.path
+          rescue LoadError, NameError
+            chrome_ok = false
+          end
+        end
+      end
+      return [ENVX, "Chrome missing — set ALPHA_CHROME_PATH\n", paths] unless chrome_ok
+
+      if f[:screenshot]
+        dir = root.join("tmp/ai-dev")
+        FileUtils.mkdir_p(dir)
+        paths += ["tmp/ai-dev/"]
+      end
+      out, st = runner.call("bin/rails test test/product", root)
+      return [FAIL, hunk(out), paths + ["test/product"]] unless st.zero?
+
+      [OK, "", paths + ["test/product"]]
     end
 
     def rails_steps(root, f, runner, paths)
