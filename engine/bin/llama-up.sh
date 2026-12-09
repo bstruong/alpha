@@ -46,9 +46,13 @@ Modes:
     router [preset]    Run router mode (--models-preset) and warm preset
 
 Presets (from models.ini):
-    qwen36-coder          Default: full 256k ctx, cpu-moe in DDR5 (20.6 GiB)
-    qwen36-coder-hybrid   Candidate: n-cpu-moe 32 (8 expert layers in VRAM)
-    glm47-reap            Alternative: 128k ctx, REAP-pruned 23B (14.1 GiB)
+    qwen36-coder          Full 256k ctx, cpu-moe in DDR5
+    qwen36-coder-hybrid   n-cpu-moe 32 (8 expert layers in VRAM)
+    glm47-reap            128k ctx, REAP-pruned 23B
+    qwen4                 Operator GGUF via QWEN4_GGUF; mmap; cpu-moe; MTP
+    qwen4-128k            qwen4 with ctx 131072
+    qwen4-nomtp           qwen4 with speculative decoding off
+    qwen4-ubatch-2048     qwen4 with ubatch-size 2048
 
 Options:
     -f, --foreground   Run in foreground (for systemd or interactive terminal)

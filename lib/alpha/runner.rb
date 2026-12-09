@@ -17,20 +17,23 @@ module Alpha
       @suite_complete = suite_complete
     end
 
-    def call(trials: 1, keep_sandbox: false, dry_run: false, no_gate_halt: false, thinking: "low")
+    def call(trials: 1, keep_sandbox: false, dry_run: false, no_gate_halt: false, thinking: "low",
+             temperature: nil)
       run_id = "#{Time.now.utc.strftime("%Y%m%dT%H%M%SZ")}-#{scenario.id}"
+      resolved_temperature = temperature.nil? ? Alpha::Executor.default_temperature : temperature.to_f
       puts "=== Alpha Run: #{run_id} ==="
       puts "Scenario: #{scenario.id} | Model: #{inference_target&.model_id} | Profile: #{scenario.profile.name}"
-      puts "Thinking: #{thinking} | Suite complete: #{@suite_complete}"
+      puts "Thinking: #{thinking} | Temperature: #{resolved_temperature} | Suite complete: #{@suite_complete}"
       puts "Tasks: #{scenario.tasks.map(&:name).join(", ")}"
       puts ""
 
       generation_params = {
-        "temperature" => 0.0,
+        "temperature" => resolved_temperature,
         "seed" => scenario.seed,
         "thinking" => thinking,
         "trials" => trials
       }
+      @run_temperature = resolved_temperature
       RunManifest.create!(
         run_id,
         scenario: scenario,
@@ -76,7 +79,10 @@ module Alpha
           else
             "✗ FAIL (#{trial_record[:failure_class]})"
           end
-          puts "#{status_str} in #{(trial_record[:wall_ms] / 1000.0).round(1)}s (tools: #{trial_record[:tool_calls]})"
+          wall_s = (trial_record[:wall_ms] / 1000.0).round(1)
+          wall_min = (trial_record[:wall_ms] / 60_000.0).round(3)
+          puts "#{status_str} in #{wall_s}s (#{wall_min} min; tools: #{trial_record[:tool_calls]}; " \
+               "temp=#{trial_record[:temperature]})"
 
           task_records << trial_record
           gates_ok = false if task.gate? && (!passed || trial_record[:invalid])
@@ -207,14 +213,20 @@ module Alpha
         timeout_s = (active_task.respond_to?(:wall_seconds) && active_task.wall_seconds) ||
                     scenario.budget[:wall_seconds]
 
-        exec_res = active_executor.call(
+        call_kwargs = {
           task: active_task,
           sandbox: sandbox,
           inference_target: inference_target,
           profile: scenario.profile,
           timeout_s: timeout_s,
           max_tool_calls: task_max_tool_calls
-        )
+        }
+        # Prefer temperature kwarg when the executor supports it (chat completions).
+        begin
+          exec_res = active_executor.call(**call_kwargs, temperature: @run_temperature || Alpha::Executor.default_temperature)
+        rescue ArgumentError
+          exec_res = active_executor.call(**call_kwargs)
+        end
 
         sandbox.restore_protected!(active_task)
         patch_path = File.join(sandbox.work_dir, "agent.patch")
@@ -277,6 +289,13 @@ module Alpha
           prompt_tokens: exec_res.prompt_tokens,
           completion_tokens: exec_res.completion_tokens,
           wall_ms: exec_res.wall_ms,
+          wall_min: (exec_res.wall_ms.to_f / 60_000.0).round(4),
+          temperature: exec_res.respond_to?(:temperature) ? exec_res.temperature : (@run_temperature || Alpha::Executor.default_temperature),
+          prefill_tok_s: exec_res.respond_to?(:prefill_tok_s) ? exec_res.prefill_tok_s : nil,
+          decode_tok_s: exec_res.respond_to?(:decode_tok_s) ? exec_res.decode_tok_s : nil,
+          mtp_draft_tokens: exec_res.respond_to?(:mtp_draft_tokens) ? exec_res.mtp_draft_tokens : nil,
+          mtp_accepted_tokens: exec_res.respond_to?(:mtp_accepted_tokens) ? exec_res.mtp_accepted_tokens : nil,
+          mtp_acceptance_rate: exec_res.respond_to?(:mtp_acceptance_rate) ? exec_res.mtp_acceptance_rate : nil,
           latency_budget_ms: latency_budget_ms,
           workflow_tier: workflow_tier,
           within_budget: within_budget,

@@ -47,6 +47,39 @@ def unquote(v: str) -> str:
     return v
 
 
+def expand_env(v: str) -> str:
+    """Expand ${VAR} and $VAR from the process environment.
+
+    Unresolved ${VAR} forms raise SystemExit so launch fails loud instead of
+    passing a literal placeholder path to llama-server.
+    """
+    import os
+    import re
+
+    def repl_braced(match: re.Match) -> str:
+        key = match.group(1)
+        if key not in os.environ or os.environ[key] == "":
+            raise SystemExit(
+                f"error: environment variable {key} is unset or empty "
+                f"(needed to expand ${{{key}}} in models.ini)"
+            )
+        return os.environ[key]
+
+    out = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", repl_braced, v)
+
+    def repl_bare(match: re.Match) -> str:
+        key = match.group(1)
+        if key not in os.environ or os.environ[key] == "":
+            raise SystemExit(
+                f"error: environment variable {key} is unset or empty "
+                f"(needed to expand ${key} in models.ini)"
+            )
+        return os.environ[key]
+
+    out = re.sub(r"\$([A-Za-z_][A-Za-z0-9_]*)", repl_bare, out)
+    return out
+
+
 def merged(cp: configparser.ConfigParser, section: str) -> dict:
     if section not in cp:
         raise SystemExit(f"error: preset [{section}] not found. Available: {', '.join(presets(cp))}")
@@ -54,7 +87,7 @@ def merged(cp: configparser.ConfigParser, section: str) -> dict:
     if GLOBAL in cp:
         out.update(cp[GLOBAL])
     out.update(cp[section])
-    return {k: unquote(v) for k, v in out.items() if k not in META_KEYS}
+    return {k: expand_env(unquote(v)) for k, v in out.items() if k not in META_KEYS}
 
 
 def presets(cp: configparser.ConfigParser) -> list:

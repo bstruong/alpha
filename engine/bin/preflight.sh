@@ -113,14 +113,19 @@ log_header "Workstation Preflight Check (Preset: ${PRESET})"
 # -----------------------------------------------------------------------------
 # 1. Preset & Model Validation
 # -----------------------------------------------------------------------------
+LLAMA_SERVER_BIN="${LLAMA_SERVER_BIN:-llama-server}"
+PRESET_ARGS_FILE=""
 if [[ ! -f "${MODELS_INI}" ]]; then
     log_fail "models.ini not found at: ${MODELS_INI}"
 else
     if ! python3 "${INI2ARGS}" "${MODELS_INI}" --list | grep -qx "${PRESET}"; then
         log_fail "Preset '[${PRESET}]' not found in ${MODELS_INI}"
     else
-        MODEL_PATH=$(python3 "${INI2ARGS}" "${MODELS_INI}" "${PRESET}" --get model || true)
-        if [[ -z "${MODEL_PATH}" ]]; then
+        if ! MODEL_PATH=$(python3 "${INI2ARGS}" "${MODELS_INI}" "${PRESET}" --get model 2>/tmp/alpha-ini2args.err); then
+            INI_ERR=$(cat /tmp/alpha-ini2args.err 2>/dev/null || true)
+            log_fail "Failed to resolve model for '[${PRESET}]': ${INI_ERR:-ini2args error (check QWEN4_GGUF for qwen4*)}"
+            MODEL_PATH=""
+        elif [[ -z "${MODEL_PATH}" ]]; then
             log_fail "Preset '[${PRESET}]' does not specify a 'model' key"
         elif [[ ! -f "${MODEL_PATH}" ]]; then
             log_fail "Model file not found: ${MODEL_PATH}"
@@ -128,9 +133,79 @@ else
             MODEL_SIZE_BYTES=$(stat -c%s "${MODEL_PATH}" 2>/dev/null || stat -f%z "${MODEL_PATH}")
             MODEL_SIZE_GB=$(awk "BEGIN {printf \"%.2f\", ${MODEL_SIZE_BYTES}/(1024^3)}")
             log_ok "Model file exists: ${MODEL_PATH} (${MODEL_SIZE_GB} GiB)"
+            # Page-cache pressure hint for large mmap'd GGUFs (e.g. qwen4 ~36 GiB).
+            if [[ -f /proc/meminfo ]]; then
+                MEM_AVAIL_KB=$(grep -i "MemAvailable:" /proc/meminfo | awk '{print $2}')
+                MEM_AVAIL_BYTES=$((MEM_AVAIL_KB * 1024))
+                THRESH=$(awk "BEGIN {printf \"%d\", ${MEM_AVAIL_BYTES} * 0.7}")
+                THIRTY_GIB=$((30 * 1024 * 1024 * 1024))
+                if [[ ${MODEL_SIZE_BYTES} -ge ${THIRTY_GIB} ]] || [[ ${MODEL_SIZE_BYTES} -gt ${THRESH} ]]; then
+                    MEM_AVAIL_GB=$(awk "BEGIN {printf \"%.2f\", ${MEM_AVAIL_KB}/(1024^2)}")
+                    log_warn "GGUF ${MODEL_SIZE_GB} GiB vs MemAvailable ${MEM_AVAIL_GB} GiB: mmap may lean on NVMe page cache; decode can hitch under pressure."
+                fi
+            fi
+        fi
+
+        PRESET_ARGS_FILE="$(mktemp)"
+        if ! python3 "${INI2ARGS}" "${MODELS_INI}" "${PRESET}" > "${PRESET_ARGS_FILE}" 2>/tmp/alpha-ini2args.err; then
+            INI_ERR=$(cat /tmp/alpha-ini2args.err 2>/dev/null || true)
+            log_fail "Failed to flatten preset '[${PRESET}]': ${INI_ERR:-ini2args error}"
+            rm -f "${PRESET_ARGS_FILE}"
+            PRESET_ARGS_FILE=""
         fi
     fi
 fi
+
+# -----------------------------------------------------------------------------
+# 1b. llama-server --help flag gate (fail loud; never silently drop)
+# -----------------------------------------------------------------------------
+# UNVERIFIED vs pinned b10631 when emitted: turbo*, --spec-draft-n-max
+require_help_token() {
+    local help_text="$1"
+    local token="$2"
+    local label="$3"
+    if ! grep -F -q -- "${token}" <<<"${help_text}"; then
+        log_fail "llama-server --help is missing ${label} (token '${token}'). UNVERIFIED/unsupported on this binary; refusing to drop the flag silently. Point LLAMA_SERVER_BIN at a build that documents it."
+        return 1
+    fi
+    return 0
+}
+
+if command -v "${LLAMA_SERVER_BIN}" >/dev/null 2>&1 || [[ -x "${LLAMA_SERVER_BIN}" ]]; then
+    HELP_TEXT=$("${LLAMA_SERVER_BIN}" --help 2>&1 || "${LLAMA_SERVER_BIN}" -h 2>&1 || true)
+    if [[ -z "${HELP_TEXT}" ]]; then
+        log_fail "Could not read help text from ${LLAMA_SERVER_BIN}"
+    else
+        require_help_token "${HELP_TEXT}" "--cpu-moe" "--cpu-moe / -cmoe" || true
+        require_help_token "${HELP_TEXT}" "--ubatch-size" "--ubatch-size / -ub" || true
+        require_help_token "${HELP_TEXT}" "--cache-reuse" "--cache-reuse" || true
+        require_help_token "${HELP_TEXT}" "--load-mode" "--load-mode" || true
+
+        if [[ -n "${PRESET_ARGS_FILE}" && -f "${PRESET_ARGS_FILE}" ]]; then
+            if grep -qx -- "--spec-type" "${PRESET_ARGS_FILE}"; then
+                require_help_token "${HELP_TEXT}" "--spec-type" "--spec-type" || true
+            fi
+            if grep -qx -- "--spec-draft-n-max" "${PRESET_ARGS_FILE}"; then
+                # UNVERIFIED vs pinned b10631
+                require_help_token "${HELP_TEXT}" "--spec-draft-n-max" "--spec-draft-n-max (UNVERIFIED vs pinned b10631)" || true
+            fi
+            # TurboQuant cache types: UNVERIFIED vs pinned b10631
+            while IFS= read -r ctype; do
+                case "${ctype}" in
+                    turbo2|turbo3|turbo4)
+                        require_help_token "${HELP_TEXT}" "${ctype}" "TurboQuant cache type ${ctype} (UNVERIFIED vs pinned b10631)" || true
+                        ;;
+                esac
+            done < <(awk 'p{print; p=0} $0=="--cache-type-k" || $0=="--cache-type-v"{p=1}' "${PRESET_ARGS_FILE}")
+        fi
+        if [[ ${ERRORS} -eq 0 ]]; then
+            log_ok "llama-server help lists required flags for preset '${PRESET}'"
+        fi
+    fi
+else
+    log_fail "llama-server binary not found: ${LLAMA_SERVER_BIN} (set LLAMA_SERVER_BIN)"
+fi
+rm -f "${PRESET_ARGS_FILE}"
 
 # -----------------------------------------------------------------------------
 # 2. Driver, CUDA, and GPU VRAM

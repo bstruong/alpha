@@ -147,7 +147,9 @@ class AlphaHarnessTest < AlphaTest
     assert sections.key?("qwen36-coder")
     assert sections.key?("qwen36-coder-hybrid")
     assert sections.key?("glm47-reap")
+    assert sections.key?("qwen4")
     assert_equal "262144", sections["qwen36-coder"]["ctx-size"]
+    assert_equal "mmap", sections["qwen4"]["load-mode"]
   end
 
   test "Runner dry_run is planning-only with no scored trials" do

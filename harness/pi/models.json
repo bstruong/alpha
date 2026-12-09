@@ -7,6 +7,30 @@
       "apiKey": "ignored",
       "models": [
         {
+          "id": "qwen4",
+          "name": "Qwen 4 35B MoE (operator GGUF)",
+          "reasoning": true,
+          "input": ["text"],
+          "contextWindow": 262144,
+          "maxTokens": 4096
+        },
+        {
+          "id": "qwen4-128k",
+          "name": "Qwen 4 35B MoE 128k",
+          "reasoning": true,
+          "input": ["text"],
+          "contextWindow": 131072,
+          "maxTokens": 4096
+        },
+        {
+          "id": "qwen4-nomtp",
+          "name": "Qwen 4 35B MoE (MTP off)",
+          "reasoning": true,
+          "input": ["text"],
+          "contextWindow": 262144,
+          "maxTokens": 4096
+        },
+        {
           "id": "qwen36-coder-hybrid",
           "name": "Qwen 3.6 35B Hybrid",
           "reasoning": true,

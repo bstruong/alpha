@@ -33,6 +33,7 @@ def parse_run_options(argv)
     no_gate_halt: false,
     auto_lifecycle: false,
     thinking: "low",
+    temperature: nil,
     executor: nil
   }
   parser = OptionParser.new do |opts|
@@ -45,10 +46,25 @@ def parse_run_options(argv)
     opts.on("--executor NAME", "Force executor (pi, openai_chat_completions, nop)") { |v| options[:executor] = v }
     opts.on("--trials N", Integer, "Number of trials per task (default: 1)") { |v| options[:trials] = v }
     opts.on("--thinking LEVEL", "Model thinking budget: off, minimal, low, medium, high, xhigh, max (default: low)") { |v| options[:thinking] = v }
+    opts.on("--temperature F", Float, "Sampling temperature (default: 0.0 or ALPHA_TEMPERATURE)") { |v| options[:temperature] = v }
     opts.on("--keep-sandbox", "Do not remove the temporary sandbox directory") { options[:keep_sandbox] = true }
     opts.on("--dry-run", "Planning only: verify prompts; no scored trials; not qualification-eligible") { options[:dry_run] = true }
     opts.on("--no-gate-halt", "Continue running subsequent tasks even if a gate fails") { options[:no_gate_halt] = true }
     opts.on("--wake", "--auto-lifecycle", "Wake inference engine on demand and sleep after run") { options[:auto_lifecycle] = true }
+  end
+  parser.parse!(argv)
+  options
+end
+
+def parse_smoke_options(argv)
+  options = { model: "qwen4", preset: nil, temperature: 0.0, skip_flag_check: false, help_file: nil }
+  parser = OptionParser.new do |opts|
+    opts.banner = "Usage: bin/alpha smoke [options]"
+    opts.on("-m", "--model ID", "Model id/alias (default: qwen4)") { |v| options[:model] = v }
+    opts.on("-p", "--preset NAME", "engine/models.ini preset for flag check (default: model)") { |v| options[:preset] = v }
+    opts.on("--temperature F", Float, "Sampling temperature (default: 0.0)") { |v| options[:temperature] = v }
+    opts.on("--skip-flag-check", "Skip llama-server --help verification (tests/mocks only)") { options[:skip_flag_check] = true }
+    opts.on("--help-file PATH", "Read --help text from PATH instead of invoking llama-server") { |v| options[:help_file] = v }
   end
   parser.parse!(argv)
   options
@@ -123,7 +139,8 @@ when "run"
       keep_sandbox: options[:keep_sandbox],
       dry_run: options[:dry_run],
       no_gate_halt: options[:no_gate_halt],
-      thinking: options[:thinking]
+      thinking: options[:thinking],
+      temperature: options[:temperature]
     )
     exit(result[:ok] ? 0 : 1)
   ensure
@@ -367,17 +384,77 @@ when "fixture"
     exit 1
   end
 
+when "smoke"
+  options = parse_smoke_options(ARGV)
+  preset = options[:preset] || options[:model]
+  puts "=== Alpha Smoke (workstation diagnostic; NOT graded) ==="
+  puts "Model: #{options[:model]} | Preset: #{preset} | Temperature: #{options[:temperature]}"
+  puts "Base URL: #{Alpha.config.default_base_url}"
+  puts "Note: live workstation smoke is operator-run; cloud agents use mocks only."
+
+  preset_args = []
+  help_text = options[:help_file] ? File.read(options[:help_file]) : nil
+  unless options[:skip_flag_check]
+    ini = Alpha.config.engine_ini_path
+    ini2args = File.join(Alpha.config.root, "engine", "bin", "ini2args.py")
+    if File.file?(ini) && File.file?(ini2args)
+      out, err, st = Open3.capture3("python3", ini2args, ini, preset)
+      if st.success?
+        preset_args = out.lines.map(&:chomp).reject(&:empty?)
+      else
+        warn "Flag check: could not flatten preset #{preset}: #{err}"
+      end
+    end
+  end
+
+  res = Alpha::Smoke.run(
+    model_id: options[:model],
+    temperature: options[:temperature],
+    preset_args: preset_args,
+    help_text: help_text,
+    skip_flag_check: options[:skip_flag_check]
+  )
+  puts "OK: #{res.ok}"
+  puts "Wall: #{res.wall_ms} ms (#{res.wall_min} min)"
+  puts "Temperature: #{res.temperature}"
+  puts "Prefill tok/s: #{res.prefill_tok_s.inspect}"
+  puts "Decode tok/s: #{res.decode_tok_s.inspect}"
+  puts "MTP draft/accepted: #{res.mtp_draft_tokens.inspect}/#{res.mtp_accepted_tokens.inspect} " \
+       "(rate=#{res.mtp_acceptance_rate.inspect})"
+  puts "Flags OK: #{res.flags_ok}"
+  puts "Missing flags: #{res.flag_missing.join(", ")}" unless res.flag_missing.empty?
+  puts "Detail: #{res.detail}"
+  exit(res.ok ? 0 : 1)
+
 when "doctor"
   puts "=== Alpha Doctor: Environment & Topology Preflight ==="
   puts "Ruby: #{RUBY_VERSION} (target 4.0.7)"
   puts "Architecture: Pure Ruby CLI harness (v#{Alpha::VERSION})"
-  target = Alpha::InferenceTarget.from_engine(ARGV[0] || "qwen36-coder-hybrid")
+  doctor_preset = ARGV[0] || "qwen36-coder-hybrid"
+  target = Alpha::InferenceTarget.from_engine(doctor_preset)
   puts "Inference Base URL: #{target.base_url}"
   print "Checking engine connectivity ... "
   if target.healthy?
     puts "✓ OK (model #{target.model_id} responsive)"
   else
     puts "⚠ UNREACHABLE or model not loaded (expected at #{target.base_url})"
+  end
+
+  # Optional fail-loud flag gate when a preset is named (esp. qwen4*).
+  ini = Alpha.config.engine_ini_path
+  ini2args = File.join(Alpha.config.root, "engine", "bin", "ini2args.py")
+  if File.file?(ini) && File.file?(ini2args)
+    out, err, st = Open3.capture3("python3", ini2args, ini, doctor_preset)
+    if st.success?
+      flag_res = Alpha::Engine::FlagCheck.verify(out.lines.map(&:chomp))
+      if flag_res.ok
+        puts "llama-server flags for #{doctor_preset}: ✓ OK"
+      else
+        puts "llama-server flags for #{doctor_preset}: ✗ missing #{flag_res.missing.join(", ")}"
+      end
+    elsif doctor_preset.start_with?("qwen4")
+      puts "llama-server flags for #{doctor_preset}: ⚠ could not flatten preset (#{err.to_s.strip})"
+    end
   end
 
   pi_bin = Alpha.config.pi_bin
@@ -438,10 +515,12 @@ when nil, "help", "-h", "--help"
       fixture         Ingest failure exports (e.g. bin/alpha fixture import <export.json>)
       engine          Manage inference server lifecycle (status, up, down) on the inference host
       doctor          Check environment, inference target health, and agent binaries
+      smoke           Workstation diagnostic: /v1/models + short chat + timings (NOT graded)
       version         Print Alpha and Ruby versions
 
     Integrity: bin/alpha oracle -s SCENARIO && bin/alpha run -s SCENARIO --executor nop --no-gate-halt
     Runtime host: local or remote OpenAI-compatible inference (OPENAI_BASE_URL)
+    Workstation smoke: mise exec -- bin/alpha smoke -m qwen4 --temperature 0
   HELP
 else
   warn "Unknown command: #{command.inspect} (try bin/alpha help)"
