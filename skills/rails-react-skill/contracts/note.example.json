@@ -1,0 +1,13 @@
+{
+  "name": "note",
+  "resource": "notes",
+  "actions": ["index", "create"],
+  "attributes": {
+    "id": "integer",
+    "title": "string",
+    "tag": "string"
+  },
+  "json": {
+    "only": ["id", "title", "tag"]
+  }
+}
