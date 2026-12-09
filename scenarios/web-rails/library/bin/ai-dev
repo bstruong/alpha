@@ -1,11 +1,13 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
-# Vendored entrypoint. Prefer local skills/ copy when pinned; else alpha skill.
+# Prefer vendored skill when lib/ is present; else fall back to alpha skill.
 
 candidates = [
   File.expand_path("../skills/rails-react-skill/bin/ai-dev", __dir__),
   File.expand_path("../../../../../skills/rails-react-skill/bin/ai-dev", __dir__)
 ]
-target = candidates.find { |p| File.file?(p) }
+target = candidates.find do |p|
+  File.file?(p) && File.directory?(File.expand_path("../lib", File.dirname(p)))
+end
 abort "ai-dev skill missing" unless target
 exec(RbConfig.ruby, target, *ARGV)

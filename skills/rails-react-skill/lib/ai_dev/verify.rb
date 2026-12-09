@@ -49,7 +49,22 @@ module AiDev
         out, st = runner.call("bundle exec rubocop", root)
         return [FAIL, hunk(out), paths + [".rubocop.yml"]] unless st.zero?
       end
+      missing = nomock_gaps(root)
+      return [FAIL, "missing DB-backed tests: #{missing.join(',')}\n", paths + missing] if missing.any?
+
       [OK, "", paths + ["test/"]]
+    end
+
+    def nomock_gaps(root)
+      Dir[root.join("contracts/*.json").to_s].filter_map do |c|
+        data = JSON.parse(File.read(c))
+        name = data["name"].to_s
+        cls = name.split("_").map(&:capitalize).join
+        table = data["resource"] || "#{name}s"
+        candidates = ["test/integration/#{table}_test.rb", "test/controllers/#{table}_controller_test.rb"]
+        hit = candidates.find { |rel| root.join(rel).file? && root.join(rel).read.include?(cls) }
+        hit ? nil : candidates.first
+      end
     end
 
     def react_steps(root, f, runner, paths)
