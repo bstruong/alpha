@@ -1,0 +1,7 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+root = File.expand_path("../lib", __dir__)
+$LOAD_PATH.unshift(root) unless $LOAD_PATH.include?(root)
+require "ai_dev/cli"
+exit AiDev::Cli.run(ARGV)
