@@ -6,6 +6,7 @@ require "pathname"
 require "digest"
 require "shellwords"
 require_relative "scaffold"
+require_relative "verify"
 
 module AiDev
   module Cli
@@ -29,8 +30,14 @@ module AiDev
       when "doctor" then doctor(root, opts)
       when "introspect" then introspect(root, argv, opts)
       when "rails:scaffold" then rails_scaffold(root, argv, opts)
+      when "verify" then verify(root, argv, opts)
       else emit("FAIL", cmd, "?", [], "unknown", opts, USAGE)
       end
+    end
+
+    def verify(root, argv, opts)
+      code, cmd, subject, paths, summary, detail = AiDev::Verify.run(root, argv, opts)
+      emit(code == OK ? "OK" : "FAIL", cmd, subject, paths, summary, opts, code, detail)
     end
 
     def doctor(root, opts)
