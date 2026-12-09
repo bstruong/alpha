@@ -12,6 +12,10 @@ Before reading full reference docs or writing/editing code, write a **brief desi
 
 Do not exceed 5 bullets. Keep skill/example snippets minimal. After the plan, proceed immediately with tools.
 
+## Optional Rails/React helper (`./bin/ai-dev`)
+
+When the app tree vendors `./bin/ai-dev` (and optionally `skills/rails-react-skill/`), you may use it via `bash` after the plan-first bullets. Prefer `./bin/ai-dev introspect …` (filtered) over dumping whole schemas. Prefer `./bin/ai-dev rails:scaffold` / `react:scaffold` with `--dry-run` first; honor contract files under `contracts/*.json` as the bridge between split Rails and React libraries. Read a single on-demand skill reference only when needed — never paste the whole skill pack into context. `./bin/ai-dev` is optional unless the task says otherwise. Cap verify retries at 2 after a FAIL.
+
 ## Operational Constraints
 1. **Bounded Execution:** You execute only the specific task requested in the prompt. Do not anticipate future tasks, write speculative code, or modify files outside of your bounded scope.
 2. **Context & Prefill Preservation:** Keep scratchpad and output strictly bounded to maximize KV-cache reuse and preserve prefill throughput.
