@@ -53,6 +53,7 @@ Presets (from models.ini):
     qwen4-128k            qwen4 with ctx 131072
     qwen4-nomtp           qwen4 with speculative decoding off
     qwen4-ubatch-2048     qwen4 with ubatch-size 2048
+    qwen4-stdkv           qwen4 MTP + std KV (q8_0/q4_0), ctx 131072; JARVIS-safe
 
 Options:
     -f, --foreground   Run in foreground (for systemd or interactive terminal)
