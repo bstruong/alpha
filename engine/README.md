@@ -114,7 +114,9 @@ The original specification referenced TurboQuant KV compression for 128k-256k co
 Because Qwen3.6 is a hybrid model with only 10 attention layers, 256k context at `q8_0` consumes only 2.66 GiB of VRAM. The RTX 3060 has 12 GB, leaving over 5.5 GB of free VRAM with `[qwen36-coder]`.
 
 **`[qwen4]` family (operator-supplied GGUF):**
-Presets `qwen4`, `qwen4-128k`, `qwen4-nomtp`, and `qwen4-ubatch-2048` request TurboQuant KV (`turbo4` keys, `turbo3` values) plus MTP (`--spec-type draft-mtp`, `--spec-draft-n-max 2` where enabled). Those cache types and draft-depth flag are **UNVERIFIED** against pinned b10631. `engine/bin/preflight.sh` and `Alpha::Engine::FlagCheck` **fail loud** if `llama-server --help` does not list them; there is no soft fallback. Point `LLAMA_SERVER_BIN` at a TurboQuant-capable binary before launching qwen4*.
+Presets `qwen4`, `qwen4-128k`, `qwen4-nomtp`, and `qwen4-ubatch-2048` request TurboQuant KV (`turbo4` keys, `turbo3` values) plus MTP (`--spec-type draft-mtp`, `--spec-draft-n-max 2` where enabled). Those cache types and draft-depth flag are **UNVERIFIED** against pinned b10631. `engine/bin/preflight.sh` and `Alpha::Engine::FlagCheck` **fail loud** if `llama-server --help` does not list them; there is no soft fallback. Point `LLAMA_SERVER_BIN` at a TurboQuant-capable binary before launching those turbo presets.
+
+**`[qwen4-stdkv]`** is the JARVIS-oriented variant: same MoE/MTP tuning (`cpu-moe`, mmap, `-t 7`, `ubatch-size 1024`, `cache-reuse 256`, `draft-mtp` depth 2, `parallel 1`) but `-c 131072` and standard KV `--cache-type-k q8_0 --cache-type-v q4_0` with `flash-attn=on` (required for quantized V). No turbo types. Matches llama-server **0.7.0-dev build 11669** flag surface (supports those flags; lacks turbo4/3/2).
 
 Also for qwen4*:
 - `model = ${QWEN4_GGUF}` (operator-supplied; identity/filename not verified in-repo)

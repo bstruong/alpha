@@ -13,6 +13,7 @@ class Qwen4EngineAndTelemetryTest < AlphaTest
     assert sections.key?("qwen4-128k")
     assert sections.key?("qwen4-nomtp")
     assert sections.key?("qwen4-ubatch-2048")
+    assert sections.key?("qwen4-stdkv")
     assert_equal "${QWEN4_GGUF}", sections["qwen4"]["model"]
     assert_equal "mmap", sections["qwen4"]["load-mode"]
     assert_equal "1", sections["qwen4"]["parallel"]
@@ -24,6 +25,22 @@ class Qwen4EngineAndTelemetryTest < AlphaTest
     assert_equal "2", sections["qwen4"]["spec-draft-n-max"]
     assert_equal "turbo4", sections["qwen4"]["cache-type-k"]
     assert_equal "turbo3", sections["qwen4"]["cache-type-v"]
+
+    std = sections["qwen4-stdkv"]
+    assert_equal "${QWEN4_GGUF}", std["model"]
+    assert_equal "mmap", std["load-mode"]
+    assert_equal "1", std["parallel"]
+    assert_equal "131072", std["ctx-size"]
+    assert_equal "1024", std["ubatch-size"]
+    assert_equal "256", std["cache-reuse"]
+    assert_equal "q8_0", std["cache-type-k"]
+    assert_equal "q4_0", std["cache-type-v"]
+    assert_equal "on", std["flash-attn"]
+    assert_equal "draft-mtp", std["spec-type"]
+    assert_equal "2", std["spec-draft-n-max"]
+    assert_equal "true", std["cpu-moe"]
+    refute_equal "turbo4", std["cache-type-k"]
+    refute_equal "turbo3", std["cache-type-v"]
 
     # Unchanged Qwen 3.6 behavior from [*] inheritance + section
     assert_equal "mlock", sections["*"]["load-mode"]
@@ -84,6 +101,35 @@ class Qwen4EngineAndTelemetryTest < AlphaTest
     refute bad.ok
     assert bad.missing.any? { |m| m.include?("turbo4") }
     assert bad.missing.any? { |m| m.include?("spec-draft-n-max") }
+  end
+
+  test "FlagCheck accepts qwen4-stdkv args on JARVIS-like help without turbo" do
+    args = [
+      "--cache-type-k", "q8_0",
+      "--cache-type-v", "q4_0",
+      "--spec-type", "draft-mtp",
+      "--spec-draft-n-max", "2",
+      "--cpu-moe",
+      "--ubatch-size", "1024",
+      "--cache-reuse", "256",
+      "--load-mode", "mmap",
+      "--flash-attn", "on"
+    ]
+    # llama-server 0.7.0-dev build 11669 surface (no turbo4/3/2)
+    help = <<~HELP
+      --cpu-moe
+      --n-cpu-moe
+      --ubatch-size
+      --cache-reuse
+      --load-mode
+      --spec-type
+      --spec-draft-n-max
+      --cache-type-k
+      --cache-type-v
+      --flash-attn
+    HELP
+    res = Alpha::Engine::FlagCheck.verify(args, help: help)
+    assert res.ok, res.missing.inspect
   end
 
   test "Smoke::Timings extracts prefill decode and MTP fields" do
