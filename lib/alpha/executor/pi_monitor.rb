@@ -8,6 +8,7 @@ require "fileutils"
 require "json"
 require "open3"
 require "shellwords"
+require_relative "../smoke"
 
 SCRIPT_DIR = __dir__
 # Prefer an explicit agent dir (PiRpc / pi-up set this). Fall back to the
@@ -167,6 +168,7 @@ def monitor(cmd, log_path, telemetry_path: nil, passthrough: false, max_tool_cal
   prompt_tokens = 0
   completion_tokens = 0
   tool_budget_exceeded = false
+  timings_acc = []
 
   Open3.popen2e(*cmd) do |stdin, out, wait|
     # Pi reads piped stdin to EOF before the first model call. Leaving this
@@ -195,6 +197,8 @@ def monitor(cmd, log_path, telemetry_path: nil, passthrough: false, max_tool_cal
               prompt_tokens += inp
               completion_tokens += out
             end
+            t = parsed.dig("message", "timings") || parsed["timings"]
+            timings_acc << t if t.is_a?(Hash)
           elsif parsed["type"] == "agent_end"
             messages = Array(parsed["messages"])
             asst_usages = messages.select { |m| m["role"] == "assistant" }.map { |m| m["usage"] }.compact
@@ -285,11 +289,27 @@ def monitor(cmd, log_path, telemetry_path: nil, passthrough: false, max_tool_cal
 
     if telemetry_path
       FileUtils.mkdir_p(File.dirname(telemetry_path))
+      draft = 0
+      accepted = 0
+      decode = []
+      prefill = []
+      timings_acc.each do |raw|
+        perf = Alpha::Smoke::Timings.from_response({ "timings" => raw })
+        draft += perf[:mtp_draft_tokens].to_i
+        accepted += perf[:mtp_accepted_tokens].to_i
+        decode << perf[:decode_tok_s] if perf[:decode_tok_s]
+        prefill << perf[:prefill_tok_s] if perf[:prefill_tok_s]
+      end
       File.write(telemetry_path, JSON.pretty_generate({
         "tool_calls" => tool_calls,
         "prompt_tokens" => prompt_tokens,
         "completion_tokens" => completion_tokens,
-        "tool_budget_exceeded" => tool_budget_exceeded
+        "tool_budget_exceeded" => tool_budget_exceeded,
+        "prefill_tok_s" => prefill.empty? ? nil : (prefill.sum / prefill.size).round(3),
+        "decode_tok_s" => decode.empty? ? nil : (decode.sum / decode.size).round(3),
+        "mtp_draft_tokens" => draft.positive? ? draft : nil,
+        "mtp_accepted_tokens" => draft.positive? ? accepted : nil,
+        "mtp_acceptance_rate" => draft.positive? ? (accepted.to_f / draft).round(4) : nil
       }))
     end
 

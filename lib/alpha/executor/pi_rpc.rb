@@ -24,7 +24,8 @@ module Alpha
 
       def call(task:, sandbox:, inference_target:, profile: "shipping",
                log_path: nil, telemetry_path: nil, timeout_s: DEFAULT_TIMEOUT,
-               max_tool_calls: nil)
+               max_tool_calls: nil, temperature: nil)
+        resolved_temp = temperature.nil? ? Alpha::Executor.default_temperature : temperature.to_f
         # gate-boot is a pure test of the unpatched environment, no agent required
         if task.name == "gate-boot"
           return Result.new(
@@ -34,7 +35,8 @@ module Alpha
             tool_calls: 0,
             prompt_tokens: 0,
             completion_tokens: 0,
-            log_path: log_path
+            log_path: log_path,
+            temperature: resolved_temp
           )
         end
 
@@ -123,7 +125,13 @@ module Alpha
             tool_calls: telemetry["tool_calls"],
             prompt_tokens: telemetry["prompt_tokens"],
             completion_tokens: telemetry["completion_tokens"],
-            log_path: resolved_log
+            log_path: resolved_log,
+            temperature: resolved_temp,
+            prefill_tok_s: telemetry["prefill_tok_s"],
+            decode_tok_s: telemetry["decode_tok_s"],
+            mtp_draft_tokens: telemetry["mtp_draft_tokens"],
+            mtp_accepted_tokens: telemetry["mtp_accepted_tokens"],
+            mtp_acceptance_rate: telemetry["mtp_acceptance_rate"]
           )
         ensure
           FileUtils.remove_entry(overlay) if overlay && File.directory?(overlay)
