@@ -2,7 +2,7 @@ name: Review
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -41,11 +41,24 @@ jobs:
         continue-on-error: true
         run: ./scripts/agent_review.sh
 
+      - name: Acceptance and stub checks
+        id: acceptance
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 -B scripts/test_check_acceptance.py
+          python3 scripts/check-acceptance.py
+
       - name: Sticky PR comment
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SIZE_OUTCOME: ${{ steps.size.outcome }}
           INV_OUTCOME: ${{ steps.invariants.outcome }}
+          ACCEPT_OUTCOME: ${{ steps.acceptance.outcome }}
+          WARNINGS: ${{ steps.acceptance.outputs.warnings }}
         run: |
           MARKER='<!-- alpha-shrek-review -->'
           if [[ "$SIZE_OUTCOME" == success && "$INV_OUTCOME" == success ]]; then
@@ -53,6 +66,11 @@ jobs:
           else
             BODY=$(printf '%s\n\nVerdict: FLAGGED\n- Diff size: %s (≤150 LOC unless large-change-approved).\n- Invariant scan: %s (see job log).\n' "$MARKER" "$SIZE_OUTCOME" "$INV_OUTCOME")
           fi
+          if [[ "$ACCEPT_OUTCOME" != success ]]; then
+            BODY=${BODY/Verdict: APPROVED/Verdict: FLAGGED}
+            BODY+=$'- Acceptance and stub checks failed — see Review job logs.\n'
+          fi
+          [[ -z "$WARNINGS" ]] || BODY+=$'\n'"$WARNINGS"
           CID=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" \
             --jq ".[] | select(.body | contains(\"$MARKER\")) | .id" | head -n1)
           if [[ -n "$CID" ]]; then
@@ -61,5 +79,5 @@ jobs:
             gh api -X POST "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments" -f body="$BODY"
           fi
       - name: Enforce failing gates
-        if: steps.size.outcome == 'failure' || steps.invariants.outcome == 'failure'
+        if: ${{ !cancelled() && (steps.size.outcome == 'failure' || steps.invariants.outcome == 'failure' || steps.acceptance.outcome != 'success') }}
         run: exit 1
