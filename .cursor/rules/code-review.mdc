@@ -71,3 +71,8 @@ APPROVED
 1. Confirm LOC gate + CI sticky verdict.
 2. Checklists 1→5; cite paths.
 3. `APPROVED` + residual risks only if gate + scanner + no blockers; else blockers then nits.
+
+## Shared review checks
+
+- **Acceptance (soft warning):** warn if a behavior PR lacks Intent or a complete Given/When/Then scenario mapped 1:1 to an ordinary automated test. Docs/chore PRs may write `N/A — docs/chore; no behavior change`. This becomes a hard FLAG after one cool-down; until then it does not block approval.
+- **Silent stubs — FLAG:** production/default paths using stubs, fakes, or offline stand-ins without an explicit, loud opt-in (env flag, `*_OFFLINE_MODE`) or a documented test-only path. Test-only stubs are allowed.
